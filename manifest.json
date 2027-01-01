@@ -1,7 +1,7 @@
 {
-"build": 47,
-"at": "985b41dbd7f0702759277f5a2c2f2bc43a161b47",
-"note": "Zoom the map",
+"build": 48,
+"at": "4e2336849d4ef161328bb99083cfe8fbc81846fd",
+"note": "A whole new landscape and a city",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -80,7 +80,7 @@
 10396
 ],
 "build.txt": [
-"31489056e0916d59fe3add79e63f095af3ffb81604691f21cad442a85c7be617",
+"98010bd9270f9b100b6214a21754fd33bdc8d41b2bc9f9dd16ff54d3c34ffd71",
 2
 ],
 "craft.gd": [
@@ -160,8 +160,8 @@
 4232
 ],
 "maps/world.gd": [
-"66c767aa0b214f06a6568dbd066784ee3db10534b2752f029a75fd6723d6ebe5",
-50752
+"73ad18319f1809ce0fcd51b6a11349efff8f32f6e6d9b154dd6c4e373f9453e3",
+65747
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -175,16 +175,20 @@
 "295125d5a3441138a73cb90472d8ad8d58909058ad3fbddbde72f64b314a3496",
 8880212
 ],
+"models/wild.bin": [
+"9871c09981f9df36dc1a0aaba1ecd01b068913561963fc742d590a2cf5aa89e1",
+811920
+],
 "models/world.bin": [
-"ab61a7ea86cdd69a4d1ea133e13ee05508aeff704e3583d737e26e4fdab2c3a2",
-7510583
+"635688d1fd7f299bc8ad29c9f751ef549b3a5b5d43107520cd4c52913d70c928",
+10251541
 ],
 "night_vision.gd": [
 "d143d3c99fed6be93eec8e2bdd6c80dfb07c0a669bdae523b5912f2f088cf2c0",
 14675
 ],
 "party.gd": [
-"270bd8951c1ec92fbb8d602f546772cc68e28e7d55ea5dad4c4aa3f34c808707",
+"ac54319a632b4fe11d0f1bac0b897357283a70f41e4c945e58d0c0b8873f7c41",
 19637
 ],
 "porch_session.gd": [
@@ -336,8 +340,8 @@
 19066
 ],
 "systems/lowland.gd": [
-"13bbe1ad38eb9e0dbde55db3a334b31ee173f9bf113db286376f9de963c0f5db",
-82719
+"a9ff44f03c52d817f2020c227c9e197b31cd30451bfd9aa1d82fdc8e6c9288d0",
+82913
 ],
 "systems/lowlight.gd": [
 "2d3ae53c7044ec6a0c9bfe27db59ea2d3ec394cb529deadcbc5768821eb46fe5",
