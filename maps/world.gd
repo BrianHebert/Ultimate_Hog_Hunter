@@ -587,6 +587,8 @@ func mow(key):
 var lanes={}
 func sort_roads():
  lanes={}
+ var towns=[]
+ var near_lanes={}
  var lift=0.
  for k in info.roads:
   lift+=.0016
@@ -609,7 +611,27 @@ func sort_roads():
    var b=(next-spots[maxi(0,i-1)]).normalized().cross(Vector3.UP)
    var key=chunk_of(spots[i])
    if not lanes.has(key): lanes[key]=[]
-   lanes[key].append([spots[i],spots[i+1],a,b,half,tar,i,lift])
+   var q=[spots[i],spots[i+1],a,b,half,tar,i,lift,true,true,true]
+   lanes[key].append(q)
+   if tar==3 or tar==1:
+    towns.append([k,q])
+    var cell=Vector2i(floori(spots[i].x/8.),floori(spots[i].z/8.))
+    if not near_lanes.has(cell): near_lanes[cell]=[]
+    near_lanes[cell].append([k,spots[i],half])
+ crossings(towns,near_lanes)
+
+# Where two streets meet neither pavement nor paint runs across.
+func crossings(towns,near_lanes):
+ for row in towns:
+  var q=row[1]
+  if q[5]!=3: continue
+  for s in 3:
+   var p=q[0]+q[2]*((s-1)*(q[4]+.9))
+   var c=Vector2i(floori(p.x/8.),floori(p.z/8.))
+   for x in range(-1,2):
+    for z in range(-1,2):
+     for o in near_lanes.get(c+Vector2i(x,z),[]):
+      if o[0]!=row[0] and Vector2(o[1].x-p.x,o[1].z-p.z).length()<o[2]+.9: q[8+s]=false
 
 func pave(key):
  var list=[]
@@ -639,9 +661,9 @@ func pave(key):
     elif luck<.24: c=c.darkened(.16)
    list.append([rows[0][j],rows[0][j+1],rows[1][j+1],c])
    list.append([rows[0][j],rows[1][j+1],rows[1][j],c])
-  if kind and q[6]%5<2: strip(list,q,-.08,.08,.085+q[7],Color("d8b65a"))
+  if kind and q[9] and q[6]%5<2: strip(list,q,-.08,.08,.085+q[7],Color("d8b65a"))
   if kind==3:
-   for s in [-1.,1.]: strip(list,q,s*(q[4]+.1),s*(q[4]+1.7),.14,Color("a5a49d").darkened(.05*(q[6]%3)))
+   for s in [-1.,1.]: if q[9+int(s)]: strip(list,q,s*(q[4]+.1),s*(q[4]+1.7),.14,Color("a5a49d").darkened(.05*(q[6]%3)))
  return list
 
 func strip(list,q,a,b,up,color):

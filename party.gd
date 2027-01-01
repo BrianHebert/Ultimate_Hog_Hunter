@@ -12,7 +12,7 @@ var players={}
 var message=""
 var address=LineEdit.new()
 const APP_ID="bristle-f78d0a24fce34404937c52a5f7d13ce4"
-const VERSION="ridge-porch-51"
+const VERSION="ridge-porch-52"
 const EXTENSION="res://addons/webrtc_native/webrtc_native.gdextension"
 # These only tell each player their own address. The game itself goes straight across.
 const STUN=[{"urls":["stun:stun.l.google.com:19302"]},{"urls":["stun:stun1.l.google.com:19302"]},{"urls":["stun:stun.cloudflare.com:3478"]}]
