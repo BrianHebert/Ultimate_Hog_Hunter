@@ -1,20 +1,20 @@
 extends "res://maps/lodge.gd"
 
-# The whole country, 8 by 8 km, with the lodge in its south-east corner. Everything is
-# measured from the lodge, so the land runs about 7.6 km west and north of 0,0.
+# The whole country, 5.6 by 5.6 km, with the lodge in its south-east corner. Everything is
+# measured from the lodge, so the land runs about 5.2 km west and north of 0,0.
 # The shape of it was worked out beforehand (models/world.bin): heights and paint every
 # four metres, every tree and stone, roads, and where the hogs live. Only what is near
 # somebody is ever built.
 const FILE="res://models/world.bin"
-const N=2048
+const N=1408
 const CELL=4.
-const HALF=4096.
-const OFF=Vector2(3496,3480)
+const HALF=2816.
+const OFF=Vector2(2400,2392)
 const LEVEL=28.          # height of the lodge yard in the file
 const WATER=-28.         # where every lake and river stands
 const SWIM=1.25          # your feet never hang deeper than this
 const CHUNK=128.
-const SIDE=64            # chunks along one edge
+const SIDE=44            # chunks along one edge
 const SEE=3              # chunks with full trees around the eye
 const PAVED=19
 const MUD=18
@@ -25,6 +25,7 @@ var hue:PackedByteArray
 var zone_of:PackedByteArray
 var first:PackedInt32Array
 var green:PackedByteArray
+var cover:PackedByteArray
 var info={}
 var sites={}
 
@@ -55,12 +56,13 @@ func open_file():
    var full=f.get_32()
    var packed=f.get_32()
    parts.append(f.get_buffer(packed).decompress(full,FileAccess.COMPRESSION_DEFLATE))
-  store={"tall":parts[0].to_float32_array(),"hue":parts[1],"area":parts[2],"first":parts[3].to_int32_array(),"green":parts[4],"info":JSON.parse_string(parts[5].get_string_from_utf8()),"far":parts[6],"bytes":parts[0]}
+  store={"tall":parts[0].to_float32_array(),"hue":parts[1],"area":parts[2],"first":parts[3].to_int32_array(),"green":parts[4],"info":JSON.parse_string(parts[5].get_string_from_utf8()),"far":parts[6],"cover":parts[7],"bytes":parts[0]}
  tall=store.tall
  hue=store.hue
  zone_of=store.area
  first=store.first
  green=store.green
+ cover=store.cover
  info=store.info
  for k in info.sites: sites[k]=[Vector3(info.sites[k][0]-OFF.x,info.sites[k][3]-LEVEL,info.sites[k][1]-OFF.y),info.sites[k][2]]
 
@@ -93,8 +95,12 @@ func height(p):
 
 # The mountain lake behind the dam stands higher than all the rest.
 var tarn=[]
+var pond_near={}          # 64 m square -> ponds in it, each at its own height
 func water_level(p):
- if tarn and Vector2((p.x-tarn[0].x)/295.,(p.z-tarn[0].z)/221.).length()<1.3: return tarn[1]
+ if tarn and Vector2((p.x-tarn[0].x)/203.,(p.z-tarn[0].z)/152.).length()<1.3: return tarn[1]
+ if pond_near:
+  for q in pond_near.get(Vector2i(floori(p.x/64.),floori(p.z/64.)),[]):
+   if Vector2(p.x-q[0].x,p.z-q[0].z).length()<q[1]*1.25: return q[2]
  return WATER
 
 # Steep ground cannot be walked up, only around.
@@ -112,14 +118,15 @@ func no_climb(from,to,most=1.25):
  return Vector3(from.x,to.y,from.z)
 
 func bed(p): return soil(p)
+func cover_at(p): return cover[clampi(int((p.z+OFF.y+HALF)/CELL),0,N-1)*N+clampi(int((p.x+OFF.x+HALF)/CELL),0,N-1)]
 func paint_at(p):
  var x=clampi(int((p.x+OFF.x+HALF)/CELL),0,N-1)
  var z=clampi(int((p.z+OFF.y+HALF)/CELL),0,N-1)
  return hue[z*N+x]
 func area_at(p):
- var x=clampi(int((p.x+OFF.x+HALF)/32.),0,255)
- var z=clampi(int((p.z+OFF.y+HALF)/32.),0,255)
- return zone_of[z*256+x]
+ var x=clampi(int((p.x+OFF.x+HALF)/32.),0,N/8-1)
+ var z=clampi(int((p.z+OFF.y+HALF)/32.),0,N/8-1)
+ return zone_of[z*(N/8)+x]
 func trail(p): return 0. if paint_at(p) in [MUD,PAVED] else 99.
 func track_width(): return 1.5
 func paved_at(p): return paint_at(p)==PAVED
@@ -175,10 +182,10 @@ uniform sampler2D far:filter_linear_mipmap,repeat_disable;
 uniform vec3 paint[32];
 uniform vec2 snap; uniform float cell=4.; uniform float rim=64.; uniform vec2 eye;
 uniform float cover=0.; uniform vec4 inner=vec4(0.);
-const vec2 OFF=vec2(3496.,3480.);
+const vec2 OFF=vec2(2400.,2392.);
 varying vec3 at;
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
-float h(vec2 p){ivec2 i=clamp(ivec2(round((p+OFF+4096.)/4.)),ivec2(0),ivec2(2048));return texelFetch(tall,i,0).r-28.;}
+float h(vec2 p){ivec2 i=clamp(ivec2(round((p+OFF+2816.)/4.)),ivec2(0),ivec2(1408));return texelFetch(tall,i,0).r-28.;}
 void vertex(){
  vec2 g=VERTEX.xz;
  vec2 p=g*cell+snap;
@@ -197,15 +204,20 @@ float cloud(vec2 p){
  float a=sin(p.x*2.1+1.7*sin(p.y*1.3))+sin(p.y*2.7+1.9*sin(p.x*1.1+2.))+.6*sin((p.x+p.y)*3.9);
  return smoothstep(.15,.95,a);
 }
+float spot(vec2 p){ivec2 i=ivec2(floor(p));uvec2 u=uvec2(i+ivec2(65536));uint b=u.x*374761393u+u.y*668265263u;b=(b^(b>>13u))*1274126177u;return float((b^(b>>16u))&1023u)/1023.;}
+float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(spot(i),spot(i+vec2(1.,0.)),f.x),mix(spot(i+vec2(0.,1.)),spot(i+vec2(1.,1.)),f.x),f.y);}
 void fragment(){
  if(abs(at.x-inner.x)<inner.z&&abs(at.z-inner.y)<inner.z)discard;
- vec2 q=(at.xz+OFF+4096.)/4.;
- if(q.x<0.||q.y<0.||q.x>=2048.||q.y>=2048.)q=clamp(q,vec2(0.),vec2(2047.9));
+ vec2 q=(at.xz+OFF+2816.)/4.;
+ if(q.x<0.||q.y<0.||q.x>=1408.||q.y>=1408.)q=clamp(q,vec2(0.),vec2(1407.9));
  ivec2 i=ivec2(floor(q));
  vec2 f=fract(q);
  float side=((i.x+i.y)%2==0)?step(f.y,f.x):step(f.x+f.y,1.);
  float away=length(at.xz-eye);
- int k=int(texelFetch(hue,i,0).r);
+ // The edges between two kinds of ground wander, so no cell ever shows.
+ vec2 w=vec2(soft(at.xz*.31),soft(at.xz*.31+71.))*1.7+vec2(soft(at.xz*1.3),soft(at.xz*1.3+37.))*.55-1.12;
+ ivec2 iw=clamp(ivec2(floor(q+w*(1.-smoothstep(250.,420.,away)))),ivec2(0),ivec2(1407));
+ int k=int(texelFetch(hue,iw,0).r);
  // Close by the roads are strips of their own, see pave().
  if((k==18||k==19)&&away<230.)k=20;
  vec3 c=paint[k];
@@ -215,7 +227,24 @@ void fragment(){
  b=(b^(b>>13u))*1274126177u;
  float n=float((b^(b>>16u))&1023u)/1023.;
  c*=.985+.05*n;
- vec3 d=texture(far,q/2048.).rgb;
+ // Brush strokes: broad blots, then short dabs that lie along the slope, then specks.
+ float close=1.-smoothstep(35.,170.,away);
+ float blot=soft(at.xz*.055)*.6+soft(at.xz*.17+9.)*.4;
+ bool rock=(k>6&&k<10)||(k>20&&k<25)||k==31;
+ if(rock){
+  float lay=soft(vec2(at.y*1.1+.5*soft(at.xz*.2),(at.x+at.z)*.045));
+  float crack=smoothstep(.06,.0,abs(soft(vec2((at.x-at.z)*.35,at.y*.16))-.5))*.5;
+  c*=(.88+.22*lay)*(.95+.1*blot)*(1.-crack*.22*close);
+ }else{
+  float dab=soft(vec2(dot(at.xz,vec2(.83,.55))*.75,dot(at.xz,vec2(-.55,.83))*2.6));
+  float fine=soft(vec2(dot(at.xz,vec2(.4,.91))*2.4,dot(at.xz,vec2(-.91,.4))*7.));
+  bool grass=k<8||k==17||k==20||k==27||k==29||k==30;
+  c*=.90+.17*blot;
+  if(grass)c=mix(c,c*vec3(1.10,1.02,.70),smoothstep(.55,.85,soft(at.xz*.09+40.))*.5);
+  c*=1.+close*((dab-.5)*.17+(fine-.5)*.12);
+  if(grass)c=mix(c,c*vec3(.74,.86,.72),close*smoothstep(.70,.86,dab)*.5);
+ }
+ vec3 d=texture(far,q/1408.).rgb;
  c=mix(c,d,smoothstep(260.,700.,away)*.9);
  ALBEDO=lin(c)*(1.-cover*cloud(at.xz-at.y*vec2(.9,.6)));
 
@@ -242,9 +271,9 @@ void fragment(){
  float away=length(at-CAMERA_POSITION_WORLD);
  n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(60.,700.,away)));
  NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
- float deep=level-(texture(tall,(at.xz+vec2(3496.,3480.)+4096.)/8192.).r-28.);
+ float deep=level-(texture(tall,(at.xz+vec2(2400.,2392.)+2816.)/5632.).r-28.);
  ALBEDO=lin(mix(vec3(.43,.66,.64),vec3(.17,.38,.47),smoothstep(.2,6.,deep))+.03*fract(sin(dot(i,vec2(12.98,78.2)))*43758.5));
- vec2 bog=(at.xz+vec2(3496.,3480.)-vec2(-2580.,1680.))/vec2(900.,560.);ALBEDO=mix(ALBEDO,lin(vec3(.36,.42,.27)),.85*(1.-smoothstep(.75,1.15,length(bog))));
+ vec2 bog=(at.xz+vec2(2400.,2392.)-vec2(-1774.,1154.))/vec2(620.,395.);ALBEDO=mix(ALBEDO,lin(vec3(.36,.42,.27)),.85*(1.-smoothstep(.75,1.15,length(bog))));
  ROUGHNESS=.14;METALLIC=.1;SPECULAR=.7;
  ALPHA=mix(mix(.55,.93,smoothstep(.0,3.5,deep)),.98,pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.));
 }"""
@@ -282,10 +311,15 @@ func field_map(from):
    var b=Vector2(line[i+1][0],line[i+1][1])
    var n=int(a.distance_to(b)/4.)+1
    for k in n:
-    var q=(a.lerp(b,float(k)/n)+Vector2(HALF,HALF))/4.
+    var q=(a.lerp(b,float(k)/n)+Vector2(HALF,HALF))*1024./HALF
     out.fill_rect(Rect2i(int(q.x)-wide/2,int(q.y)-wide/2,wide,wide),color)
  ink.call(info.river,7,Color("4f8794"))
  ink.call(info.creek,5,Color("4f8794"))
+ for s in info.streams: ink.call(s,3,Color("5f97a3"))
+ for q in info.ponds:
+  var c=(Vector2(q[0],q[1])+Vector2(HALF,HALF))*1024./HALF
+  var d=int(q[2]*1024./HALF)
+  for y in range(-d,d+1): out.fill_rect(Rect2i(int(c.x-sqrt(d*d-y*y)),int(c.y)+y,int(2*sqrt(d*d-y*y))+1,1),Color("4f8794"))
  for k in info.roads: ink.call(info.roads[k],6 if info.wide[k][1]>0 and info.wide[k][1]<3 else (5 if info.wide[k][0]>1.5 else 3),Color("3e4046") if info.wide[k][1]>0 else Color("d9b98a"))
  return out
 
@@ -293,14 +327,14 @@ func draw_ground():
  if not store.has("tall_tex"):
   store.tall_tex=ImageTexture.create_from_image(Image.create_from_data(N+1,N+1,false,Image.FORMAT_RF,store.bytes))
   store.hue_tex=ImageTexture.create_from_image(Image.create_from_data(N,N,false,Image.FORMAT_R8,hue))
-  var far=Image.create_from_data(512,512,false,Image.FORMAT_RGB8,store.far)
+  var far=Image.create_from_data(N/4,N/4,false,Image.FORMAT_RGB8,store.far)
   store.chart=ImageTexture.create_from_image(field_map(far))
   far.generate_mipmaps()
   store.far_tex=ImageTexture.create_from_image(far)
   store.erase("bytes")
  var shader=Shader.new()
  # Byte pictures read back as fractions, so turn them into numbers again.
- shader.code=GROUND.replace("usampler2D hue","sampler2D hue").replace("int(texelFetch(hue,i,0).r)","int(round(texelFetch(hue,i,0).r*255.))")
+ shader.code=GROUND.replace("usampler2D hue","sampler2D hue").replace("int(texelFetch(hue,iw,0).r)","int(round(texelFetch(hue,iw,0).r*255.))")
  var colors=PackedVector3Array()
  for k in 32:
   var c=Color(PAINT[mini(k,PAINT.size()-1)])
@@ -325,7 +359,7 @@ func draw_ground():
   rings.append(n)
  lake=MeshInstance3D.new()
  lake.mesh=PlaneMesh.new()
- lake.mesh.size=Vector2(8192,8192)
+ lake.mesh.size=Vector2(5632,5632)
  var m=ShaderMaterial.new()
  m.shader=Shader.new()
  m.shader.code=LAKE
@@ -352,11 +386,12 @@ func follow_eye():
 
 # ---------------------------------------------------------------- trees, stones and solid ground
 
-const KINDS=["pine0","pine1","pine2","birch0","birch1","birch2","dead","rock0","rock1","rock2","bush","oak0","oak1","giant0","giant1","cypress","burnt0","burnt1","juniper","redrock0","redrock1","mossrock","fern"]
+const KINDS=["pine0","pine1","pine2","birch0","birch1","birch2","dead","rock0","rock1","rock2","bush","oak0","oak1","giant0","giant1","cypress","burnt0","burnt1","juniper","redrock0","redrock1","mossrock","fern","thicket","hedge","drywall","fence","wallow","rooted","tracks"]
 const ROCKS=[7,8,9,19,20,21]
-const SOFT=[10,22]
+const SOFT=[10,22,23,24,27,28,29]
+const LONG={25:Vector2(1.6,.28),26:Vector2(1.3,.1)}   # walls and fences, half their size
 const WIDTH={13:.2,14:.2,15:.2}      # how thick a trunk is for its size, .13 for the rest
-const LOOK=[0,0,0,1,1,1,-1,-1,-1,-1,-1,2,2,3,3,2,-1,-1,-1]    # which plain tree stands in for it far away
+const LOOK=[0,0,0,1,1,1,-1,-1,-1,-1,-1,2,2,3,3,2,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1]    # which plain tree stands in for it far away
 const BLOCK=4            # chunks along one edge of a far block
 const FAR=5              # blocks with plain trees around the eye
 var leaves={}            # chunk -> node with its trees
@@ -382,7 +417,9 @@ func thing(i):
  var b=i*8
  var p=Vector3(green.decode_u16(b)/8.-HALF-OFF.x,0,green.decode_u16(b+2)/8.-HALF-OFF.y)
  p.y=soil(p)-.05
- return [p,green.decode_u16(b+4),green.decode_u16(b+6)/8192.,fmod(i*2.399,TAU)]
+ var raw=green.decode_u16(b+4)
+ # Things that lie along a line carry their heading in the upper half.
+ return [p,raw&255,green.decode_u16(b+6)/8192.,((raw>>8)-1)/254.9*TAU if raw>255 else fmod(i*2.399,TAU)]
 
 func grow(key):
  var rows={}
@@ -390,8 +427,16 @@ func grow(key):
  for i in range(first[c],first[c+1]):
   var t=thing(i)
   if not rows.has(t[1]): rows[t[1]]=PackedFloat32Array()
-  rows[t[1]].append_array(row12(t))
+  rows[t[1]].append_array(row12(t) if t[1]<27 else row_flat(t))
  return rows
+
+# Mud and tracks lie on the slope.
+func row_flat(t):
+ var g=steepness(t[0])
+ var n=Vector3(-g.x,1.,-g.y).normalized()
+ var b=Basis(Quaternion(Vector3.UP,n))*Basis(Vector3.UP,t[3])
+ b=b.scaled_local(Vector3.ONE*t[2])
+ return PackedFloat32Array([b.x.x,b.y.x,b.z.x,t[0].x,b.x.y,b.y.y,b.z.y,t[0].y+.05,b.x.z,b.y.z,b.z.z,t[0].z])
 
 func row12(t):
  var s=t[2]
@@ -426,6 +471,17 @@ func harden(key):
  for i in range(first[at],first[at+1]):
   var t=thing(i)
   if t[1] in SOFT: continue
+  if LONG.has(t[1]):
+   var lay=Transform3D(Basis(Vector3.UP,t[3]).scaled(Vector3.ONE*t[2]),t[0])
+   var part=lay*land().lib[KINDS[t[1]]][0].tris
+   if t[1]==25: stone.append_array(part)
+   else: wood.append_array(part)
+   var h=LONG[t[1]]
+   into(cells,[Vector2(t[0].x,t[0].z),h.length()*t[2],lay.affine_inverse(),lay,Vector2.ZERO,h],h.length()*t[2]+1.6)
+   for u in [-.66,0.,.66]:
+    var at2=lay*Vector3(u*h.x,0,0)
+    into(rings,[Vector2(at2.x,at2.z),.45 if t[1]==25 else .2],.5)
+   continue
   var rock=t[1] in ROCKS
   var r=.43*t[2] if rock else maxf(.16,WIDTH.get(t[1],.13)*t[2])
   if rock and t[2]<.9: continue
@@ -455,6 +511,18 @@ func into(cells,pad,far):
 const FREE=["chair","fire","tyres"]
 const THIN={"streetlamp":.16,"mailbox":.2,"barrel":.32,"lantern":.1}
 var around_here={}       # chunk -> [[model, transform, walls, what it is made of]]
+var coats={}
+func worn(id):
+ # 0 blotches only, 1 bricks, 2 planks
+ var sort=1. if id.substr(0,4) in ["shop","flat","chur","ruin","park","moti","tall"] else (2. if id.substr(0,4) in ["hous","skil","stil","sawm","shac","cabi"] else 0.)
+ if coats.has(sort): return coats[sort]
+ var m=ShaderMaterial.new()
+ m.shader=Shader.new()
+ m.shader.code=(land().SHADER%"").replace("varying vec3 spot;","varying vec3 spot;varying vec3 wall;uniform float sort=0.;\nfloat dot1(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}\nfloat soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dot1(i),dot1(i+vec2(1.,0.)),f.x),mix(dot1(i+vec2(0.,1.)),dot1(i+vec2(1.,1.)),f.x),f.y);}").replace("void vertex(){","void vertex(){wall=normalize((MODEL_MATRIX*vec4(NORMAL,0.)).xyz);").replace("vec3 c=lin(COLOR.rgb);","vec3 c=lin(COLOR.rgb);\n if(COLOR.a>.95){vec3 w=normalize(wall);float u=dot(spot.xz,normalize(vec2(-w.z,w.x)+.0001));float far=length(spot-CAMERA_POSITION_WORLD);float near=1.-smoothstep(25.,90.,far);\n  bool up=abs(w.y)>.5;vec2 q=up?spot.xz:vec2(u,spot.y);\n  c*=.86+.26*soft(q*.35)+.10*(soft(q*1.7)-.5);\n  if(!up){c*=1.-.30*smoothstep(.55,.9,soft(vec2(u*1.3,spot.y*.11)))*.6;\n   if(sort>.5&&sort<1.5){float row=floor(spot.y/.32);vec2 b=vec2(u/.85+.5*mod(row,2.),spot.y/.32);vec2 f=fract(b);float gap=1.-step(.07,f.y)*step(.03,f.x);c*=1.+near*((dot1(vec2(floor(b.x),row))-.5)*.16-gap*.20);}\n   if(sort>1.5){float row=floor(spot.y/.26);c*=1.+near*((dot1(vec2(row,floor(u/3.1+row*.37)))-.5)*.14-(1.-step(.10,fract(spot.y/.26)))*.22);}\n  }}")
+ m.set_shader_parameter("sort",sort)
+ coats[sort]=m
+ return m
+
 func set_scene():
  around_here={}
  var L=land()
@@ -497,7 +565,7 @@ func set_scene():
    for i in list.size(): m.set_instance_transform(i,Transform3D(list[i].basis,list[i].origin-middle))
    var n=MultiMeshInstance3D.new()
    n.multimesh=m
-   n.material_override=L.skin
+   n.material_override=worn(key[0])
    ctx.world.add_child(L.lights.fixed_part(n))
    n.position=middle
    if key[1]<3000.: n.visibility_range_end=key[1]+({2600.:600.,1100.:300.,380.:160.}[key[1]])
@@ -549,43 +617,122 @@ func build_in(q,sorts,cells,rings):
     var p=xf*Vector3(w[0].x-w[1].x+w[1].x*2.*i/nx,0,w[0].y-w[1].y+w[1].y*2.*j/nz)
     into(rings,[Vector2(p.x,p.z),.15],.2)
 
+# ---------------------------------------------------------------- grass
+
+# Tall grass, flowers and reeds in squares of 32 metres around the eye. They bend in
+# the wind, lean away from whoever walks through and take the colour of the ground.
+const TILE=32.
+const TILES=3            # squares each way
+var thick=1.             # how much of it, from the graphics setting
+var grass_mat
+func ready_grass():
+ grass_mat=ShaderMaterial.new()
+ grass_mat.shader=Shader.new()
+ grass_mat.shader.code="""shader_type spatial;
+render_mode cull_disabled,shadows_disabled;
+uniform vec3 who;uniform float reach=100.;uniform float cover=0.;
+varying vec3 tint;varying float up;
+vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
+float cloud(vec2 p){
+ p=p*.021+TIME*vec2(.012,.007);
+ float a=sin(p.x*2.1+1.7*sin(p.y*1.3))+sin(p.y*2.7+1.9*sin(p.x*1.1+2.))+.6*sin((p.x+p.y)*3.9);
+ return smoothstep(.15,.95,a);
+}
+void vertex(){
+ vec3 root=MODEL_MATRIX[3].xyz;
+ float near=1.-smoothstep(reach*.72,reach,length(root.xz-CAMERA_POSITION_WORLD.xz));
+ VERTEX*=max(near,.001);
+ vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ up=clamp(p.y-root.y,0.,2.);
+ float gust=sin(p.x*.11+TIME*1.3+sin(p.z*.07+TIME*.4)*2.);
+ vec2 bend=vec2(.8,.45)*(.10+.14*gust)+vec2(sin(TIME*3.1+root.x*2.),cos(TIME*2.7+root.z*2.))*.035;
+ vec2 off=root.xz-who.xz;float d=length(off);
+ bend+=off/max(d,.05)*.9*(1.-smoothstep(.2,1.3,d))*step(abs(root.y-who.y),2.);
+ p.xz+=bend*up*up*.9;p.y-=dot(bend,bend)*up*.35;
+ VERTEX=(inverse(MODEL_MATRIX)*vec4(p,1.)).xyz;
+ // Petals keep their own colour, blades take the one of the ground and get lighter at the tip.
+ vec3 g=INSTANCE_CUSTOM.rgb*COLOR.rgb*(.78+.42*clamp(up*1.3,0.,1.));
+ tint=mix(COLOR.rgb,g,step(.5,COLOR.a))*(1.-cover*cloud(root.xz-root.y*vec2(.9,.6)));
+ NORMAL=normalize((inverse(mat3(MODEL_MATRIX))*vec3(NORMAL.x*.25,1.,NORMAL.z*.25)));
+}
+void fragment(){ALBEDO=lin(tint);ROUGHNESS=.95;SPECULAR=.08;BACKLIGHT=lin(tint)*.35;if(!FRONT_FACING)NORMAL=-NORMAL;}"""
+
+func tile_of(p): return Vector2i(floori((p.x+OFF.x+HALF)/TILE),floori((p.z+OFF.y+HALF)/TILE))
+
+const DRY=Color("d9b866")
 func mow(key):
  var r=RandomNumberGenerator.new()
- r.seed=key.x*977+key.y
- var low=Vector3(key.x*CHUNK-HALF-OFF.x,0,key.y*CHUNK-HALF-OFF.y)
+ r.seed=key.x*977+key.y*31
+ var low=Vector3(key.x*TILE-HALF-OFF.x,0,key.y*TILE-HALF-OFF.y)
  var out={}
- for i in 2800:
-  var p=low+Vector3(r.randf()*CHUNK,0,r.randf()*CHUNK)
+ for i in int(1250*thick):
+  var p=low+Vector3(r.randf()*TILE,0,r.randf()*TILE)
   var luck=r.randf()
-  var size=r.randf_range(.8,1.6)
+  var size=r.randf_range(.75,1.3)
   var turn=r.randf()*TAU
-  if absf(p.x)<12. and p.z>-9. and p.z<12. or absf(p.x-18.)<8. and absf(p.z-3.)<8.: continue
-  var id="tuft%d"%(i%2)
-  match paint_at(p):
-   29: id="flowers%d"%(int(absf(p.x)*.013+absf(p.z)*.017)%3) if luck<.75 else id
-   6,27:
-    if luck<.7: id="straw"
-   14,16: id="straw"
-   25,26:
-    if luck>.6 or soil(p)>WATER+4.: continue
+  var shade=r.randf_range(.93,1.09)
+  if p.z<12. and p.z>-9. and absf(p.x)<12. or absf(p.x-18.)<8. and absf(p.z-3.)<8.: continue
+  # Look a step aside, so patches have ragged edges.
+  var what=cover_at(p+Vector3(r.randf_range(-2.4,2.4),0,r.randf_range(-2.4,2.4)))
+  if what==0: continue
+  var id="lawn"
+  var tone=null
+  match what:
+   1: if luck>.7: continue
+   2:
+    id="tallgrass"
+    size*=.55+.75*(.5+.5*sin(p.x*.13+2.*sin(p.z*.09)))
+   3,4,5,6:
+    if luck<.45: id="bloom%d"%(what-3)
+    else:
+     id="tallgrass"
+     size*=.55
+   7:
+    if luck>.16: continue
     id="reed"
-   11,10:
-    if luck>.12 or soil(p)>water_level(p)+2.5: continue
-    id="reed"
-   22: 
-    if luck>.05: continue
-    id="straw"
-   0,1,2,3,4,5,7,20,30:
-    if luck<.03: id="flowers%d"%(i%3)
-   _: continue
-  p.y=soil(p)-.02
+   8:
+    id="tallgrass"
+    tone=DRY
+    size*=.8
+   9:
+    if luck>.34: continue
+    if luck<.10: id="fern"
+   10:
+    if luck>.6: continue
+    if luck<.33: id="bloom0"
+  var ground=paint_at(p)
+  if ground in [18,19] or id!="reed" and soil(p)<water_level(p)+.15: continue
+  if id!="reed" and not on_lane(p): continue
+  p.y=soil(p)-.03
+  var c=(tone if tone else Color(PAINT[ground]))*shade
   if not out.has(id): out[id]=PackedFloat32Array()
   out[id].append_array(row12([p,0,size,turn]))
+  out[id].append_array(PackedFloat32Array([c.r,c.g,c.b,luck]))
  return out
+
+# False on a road or path, so nothing grows through it.
+func on_lane(p):
+ for q in lane_cells.get(Vector2i(floori(p.x/8.),floori(p.z/8.)),[]):
+  if Vector2(q.x-p.x,q.y-p.z).length()<q.z: return false
+ return true
+var lane_cells={}
+
+func waving(mesh,rows):
+ var m=MultiMesh.new()
+ m.transform_format=MultiMesh.TRANSFORM_3D
+ m.use_custom_data=true
+ m.mesh=mesh
+ m.instance_count=rows.size()/16
+ m.buffer=rows
+ var n=MultiMeshInstance3D.new()
+ n.multimesh=m
+ n.material_override=grass_mat if mesh!=land().lib.reed[0].mesh and mesh!=land().lib.fern[0].mesh else land().skin
+ return n
 
 # Roads and footpaths: strips that follow the ground, two metres at a time.
 var lanes={}
 func sort_roads():
+ lane_cells={}
  lanes={}
  var towns=[]
  var near_lanes={}
@@ -618,6 +765,26 @@ func sort_roads():
     var cell=Vector2i(floori(spots[i].x/8.),floori(spots[i].z/8.))
     if not near_lanes.has(cell): near_lanes[cell]=[]
     near_lanes[cell].append([k,spots[i],half])
+ for s in info.streams:
+  var c=Curve3D.new()
+  c.bake_interval=1.
+  for q in s: c.add_point(Vector3(q[0]-OFF.x,0,q[1]-OFF.y))
+  var n=int(c.get_baked_length()/2.)
+  for i in n:
+   var a=c.sample_baked(i*2.)
+   var b=c.sample_baked(i*2.+2.)
+   var d=(c.sample_baked(minf(i*2.+4.,n*2.))-c.sample_baked(maxf(0.,i*2.-4.))).normalized().cross(Vector3.UP)
+   var key=chunk_of(a)
+   if not lanes.has(key): lanes[key]=[]
+   lanes[key].append([a,b,d,d,1.35,4,i,0.])
+ for key in lanes:
+  for q in lanes[key]:
+   var wide=q[4]+(1.9 if q[5]==3 else .5)
+   for x in range(floori((q[0].x-wide)/8.),floori((q[0].x+wide)/8.)+1):
+    for z in range(floori((q[0].z-wide)/8.),floori((q[0].z+wide)/8.)+1):
+     var cell=Vector2i(x,z)
+     if not lane_cells.has(cell): lane_cells[cell]=[]
+     lane_cells[cell].append(Vector3(q[0].x,q[0].z,wide))
  crossings(towns,near_lanes)
 
 # Where two streets meet neither pavement nor paint runs across.
@@ -635,11 +802,25 @@ func crossings(towns,near_lanes):
 
 func pave(key):
  var list=[]
+ var brook=[]
  for q in lanes.get(key,[]):
   # 0 dirt, 1 tar, 2 rails, 3 a street in town
   var kind=q[5]
   if kind==2:
    rails(list,q)
+   continue
+  if kind==4:
+   # Water between its banks. It ends where a road lies across.
+   if paint_at(q[0]) in [18,19,20] and soil(q[0])>soil(q[0]+q[2]*4.)-.5: continue
+   var z=[]
+   for e in 2:
+    var y=minf(soil(q[e]),minf(soil(q[e]+q[2]*1.),soil(q[e]-q[2]*1.)))+.42
+    for u in [-1.,1.]:
+     var p=q[e]+q[2+e]*u*q[4]*1.25
+     p.y=y
+     z.append(p)
+   brook.append([z[0],z[1],z[3],Color.WHITE])
+   brook.append([z[0],z[3],z[2],Color.WHITE])
    continue
   var tone=Color("6c6e74") if kind==1 else (Color("77787c") if kind==3 else (Color("b08a58") if q[4]>1.5 else Color("a98f62")))
   var rows=[]
@@ -664,7 +845,7 @@ func pave(key):
   if kind and q[9] and q[6]%5<2: strip(list,q,-.08,.08,.085+q[7],Color("d8b65a"))
   if kind==3:
    for s in [-1.,1.]: if q[9+int(s)]: strip(list,q,s*(q[4]+.1),s*(q[4]+1.7),.14,Color("a5a49d").darkened(.05*(q[6]%3)))
- return list
+ return [list,brook]
 
 func strip(list,q,a,b,up,color):
  var z=[]
@@ -698,13 +879,13 @@ func rails(list,q):
 
 # Far away a tree is two cones, and a whole block of forest is one drawing.
 func plant(key):
- var rows=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
+ var rows=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
  for cz in BLOCK:
   for cx in BLOCK:
    var c=(key.y*BLOCK+cz)*SIDE+key.x*BLOCK+cx
    for i in range(first[c],first[c+1]):
-    var kind=green.decode_u16(i*8+4)
-    if kind<19 and LOOK[kind]>=0: rows[LOOK[kind]].append_array(row12(thing(i)))
+    var kind=green.decode_u16(i*8+4)&255
+    if LOOK[kind]>=0: rows[LOOK[kind]].append_array(row12(thing(i)))
  return rows
 
 func start_job(what,key):
@@ -716,8 +897,10 @@ func start_job(what,key):
   made.append([id,out])
   gate.unlock())
 
+var wild
 func stop():
  mirror.stop()
+ if wild: wild.stop()
  for id in jobs: WorkerThreadPool.wait_for_task_completion(jobs[id])
  jobs={}
  made=[]
@@ -762,21 +945,22 @@ func finish(id,out):
    solid[key]=[bodies,out[5],out[6]]
   "mow":
    var root=Node3D.new()
-   for k in out: root.add_child(land().off(many(land().lib[k][0].mesh,out[k],land().skin)))
+   for k in out: root.add_child(land().off(waving(land().lib[k][0].mesh,out[k])))
    ctx.world.add_child(root)
    turf[key]=root
   "pave":
    var n=Node3D.new()
-   if out:
-    n=MeshInstance3D.new()
-    n.mesh=land().faces(out)
-    n.material_override=land().skin
-    land().off(n)
+   for k in 2:
+    if out[k].is_empty(): continue
+    var part=MeshInstance3D.new()
+    part.mesh=land().faces(out[k])
+    part.material_override=land().skin if k==0 else brook_mat
+    n.add_child(land().off(part))
    ctx.world.add_child(n)
    tarmac[key]=n
   "plant":
    var root=Node3D.new()
-   for k in 4:
+   for k in 5:
     if not out[k].is_empty(): root.add_child(land().off(many(plain[k],out[k],plain_mat)))
    ctx.world.add_child(root)
    woods[key]=root
@@ -812,11 +996,11 @@ func stream(now=false):
   for k in around(e,2): if not leaves.has(k): finish(["grow",k],grow(k))
   for k in around(e,1):
    if not solid.has(k): finish(["harden",k],harden(k))
-   if not turf.has(k): finish(["mow",k],mow(k))
    if not tarmac.has(k): finish(["pave",k],pave(k))
+  for k in around(tile_of(ctx.origin),1,SIDE*4): if not turf.has(k): finish(["mow",k],mow(k))
  gate.lock()
- var ready=made.slice(0,2)
- made=made.slice(2)
+ var ready=made.slice(0,3)
+ made=made.slice(3)
  gate.unlock()
  for row in ready:
   WorkerThreadPool.wait_for_task_completion(jobs[row[0]])
@@ -825,7 +1009,8 @@ func stream(now=false):
  if jobs.size()>=6: return
  var want=wanted()
  for k in want: if not solid.has(k): start_job("harden",k)
- for k in around(e,1): if not turf.has(k): start_job("mow",k)
+ var t=tile_of(ctx.cam.global_position if not now else ctx.origin)
+ for k in around(t,TILES,SIDE*4): if not turf.has(k) and jobs.size()<5: start_job("mow",k)
  for k in around(e,2): if not tarmac.has(k): start_job("pave",k)
  var full=true
  for k in around(e,SEE):
@@ -847,7 +1032,7 @@ func stream(now=false):
   for n in solid[k][0]: n.queue_free()
   solid.erase(k)
  if full: toss_out(leaves,e,SEE+1)
- toss_out(turf,e,1)
+ toss_out(turf,t,TILES+1)
  toss_out(tarmac,e,2)
  toss_out(woods,b,FAR+1)
 
@@ -866,7 +1051,8 @@ func prepare():
   var b=Vector3(.11,-.15,0).rotated(Vector3.UP,(i+1)*TAU/4.)
   var up=Vector3.UP*3.2
   trunk_tris.append_array([a,b,b+up,a,b+up,a+up])
- plain=[plain_tree(false),plain_tree(true),plain_crown(),plain_giant()]
+ plain=[plain_tree(false),plain_tree(true),plain_crown(),plain_giant(),plain_hedge()]
+ ready_grass()
  plain_mat=ShaderMaterial.new()
  plain_mat.shader=Shader.new()
  plain_mat.shader.code="""shader_type spatial;
@@ -875,7 +1061,7 @@ uniform vec2 here=vec2(-99.); uniform float reach=0.;
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
 varying float tone;
 void vertex(){
- vec2 c=floor((MODEL_MATRIX[3].xz+vec2(3496.,3480.)+4096.)/128.)-here;
+ vec2 c=floor((MODEL_MATRIX[3].xz+vec2(2400.,2392.)+2816.)/128.)-here;
  if(max(abs(c.x),abs(c.y))<=reach+.5)VERTEX=vec3(0.);
  tone=.9+.2*fract(MODEL_MATRIX[3].x*3.17+MODEL_MATRIX[3].z*1.73);
 }
@@ -900,6 +1086,12 @@ func plain_tree(round):
   cone.call(2.,4.3,.75,tone.lightened(.05),5)
  # Faces were laid out to look outward.
  return land().faces(list.map(func(t): return [t[0],t[2],t[1],t[3]]))
+
+func plain_hedge():
+ var c=mean("hedge")
+ var list=[]
+ for t in cube(Vector3(3.2,1.9,1.1),c): list.append([t[0]+Vector3.UP*.9,t[1]+Vector3.UP*.9,t[2]+Vector3.UP*.9,c.lightened(.06) if (t[1]-t[0]).cross(t[2]-t[0]).normalized().abs().y>.5 else c])
+ return land().faces(list)
 
 func plain_crown():
  var list=[]
@@ -937,8 +1129,8 @@ func pads_at(p,which=1):
  var k=Vector2i(floori(p.x/8.),floori(p.z/8.))
  var c=chunk_of(p)
  # A cell on the edge of a chunk can hold something from next door.
- var ex=(k.x+949)%16
- var ez=(k.y+947)%16
+ var ex=(k.x+int(OFF.x+HALF)/8)%16
+ var ez=(k.y+int(OFF.y+HALF)/8)%16
  for x in range(c.x-int(ex==0),c.x+int(ex==15)+1):
   for z in range(c.y-int(ez==0),c.y+int(ez==15)+1):
    var s=solid.get(Vector2i(x,z))
@@ -986,9 +1178,9 @@ func pass_time(dt):
 
 # ---------------------------------------------------------------- hogs
 
-const WAKE=330.
-const SLEEP=470.
-const QUIET=700.         # hogs only move back in where nobody has been around
+const WAKE=290.
+const SLEEP=400.
+const QUIET=550.         # hogs only move back in where nobody has been around
 var places_of=[]         # [spot, kind, how many live there, how many are left, awake hogs]
 var look_in=0.
 var sold=0
@@ -1280,18 +1472,37 @@ func farms():
 
 # The dam: a curved wall across the head of the canyon, with the lake behind it.
 var falls_mat
+var brook_mat
 func dam():
  var t=info.tarn
  tarn=[Vector3(t[0]-OFF.x,0,t[1]-OFF.y),t[4]-LEVEL]
  var n=MeshInstance3D.new()
  var list=[]
- for i in 40: list.append([Vector3.ZERO,Vector3(sin(i*TAU/40.)*354.,0,cos(i*TAU/40.)*265.),Vector3(sin((i+1)*TAU/40.)*354.,0,cos((i+1)*TAU/40.)*265.),Color.WHITE])
+ for i in 40: list.append([Vector3.ZERO,Vector3(sin(i*TAU/40.)*243.,0,cos(i*TAU/40.)*182.),Vector3(sin((i+1)*TAU/40.)*243.,0,cos((i+1)*TAU/40.)*182.),Color.WHITE])
  n.mesh=land().faces(list)
  n.material_override=lake.material_override.duplicate()
  n.material_override.set_shader_parameter("level",tarn[1])
  n.set_meta("id","skyline")
  ctx.world.add_child(land().off(n))
  n.position=tarn[0]+Vector3.UP*tarn[1]
+ pond_near={}
+ for q in info.ponds:
+  var c=Vector3(q[0]-OFF.x,0,q[1]-OFF.y)
+  var row=[c,q[2],q[3]-LEVEL]
+  for x in range(floori((c.x-q[2]*1.3)/64.),floori((c.x+q[2]*1.3)/64.)+1):
+   for z in range(floori((c.z-q[2]*1.3)/64.),floori((c.z+q[2]*1.3)/64.)+1):
+    var key=Vector2i(x,z)
+    if not pond_near.has(key): pond_near[key]=[]
+    pond_near[key].append(row)
+  var d=MeshInstance3D.new()
+  var tris=[]
+  for i in 24: tris.append([Vector3.ZERO,Vector3(sin(i*TAU/24.),0,cos(i*TAU/24.))*q[2]*1.3,Vector3(sin((i+1)*TAU/24.),0,cos((i+1)*TAU/24.))*q[2]*1.3,Color.WHITE])
+  d.mesh=land().faces(tris)
+  d.material_override=lake.material_override.duplicate()
+  d.material_override.set_shader_parameter("level",row[2])
+  d.visibility_range_end=1600.
+  ctx.world.add_child(land().off(d))
+  d.position=c+Vector3.UP*row[2]
  falls_mat=ShaderMaterial.new()
  falls_mat.shader=Shader.new()
  falls_mat.shader.code="""shader_type spatial;
@@ -1305,11 +1516,22 @@ void fragment(){
  ALBEDO=mix(vec3(.45,.66,.72),vec3(.92,.97,1.),b*.8+.1);ROUGHNESS=.3;EMISSION=ALBEDO*.06;
  ALPHA=.9*smoothstep(0.,.08,side)*smoothstep(1.,.92,side);
 }"""
+ brook_mat=ShaderMaterial.new()
+ brook_mat.shader=Shader.new()
+ brook_mat.shader.code="""shader_type spatial;
+render_mode cull_disabled,shadows_disabled;
+varying vec3 at;
+float spot(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}
+void vertex(){at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void fragment(){
+ float a=spot(at.xz*1.6+vec2(TIME*.9,TIME*.5));float b=spot(at.xz*.8-vec2(TIME*.4,-TIME*.7));
+ ALBEDO=mix(vec3(.09,.25,.30),vec3(.35,.60,.62),b*.5+.2)+step(.93,a)*.35;ROUGHNESS=.2;SPECULAR=.6;ALPHA=.82;
+}"""
  # Down the canyon from the lake until the ground drops away.
  var creek=info.creek
  var head=Vector3(creek[0][0]-OFF.x,0,creek[0][1]-OFF.y)
  var out=((head-tarn[0])*Vector3(1,0,1)).normalized()
- var at=tarn[0]+out*260.
+ var at=tarn[0]+out*178.
  for i in 120:
   if soil(at)<tarn[1]-14.: break
   at+=out*4.
@@ -1592,7 +1814,7 @@ func bridges():
   c+=way*3.
   a.y=soil(a)
   c.y=soil(c)
-  var half=b[5]+.7
+  var half=b[5]+1.3
   var long=Vector2(a.x-c.x,a.z-c.z).length()
   var t=Basis(Vector3.UP,atan2(way.x,way.z))
   spans.append([Transform3D(t,Vector3((a.x+c.x)*.5,0,(a.z+c.z)*.5)).affine_inverse(),half,long*.5,a.y+.03,c.y+.03])
@@ -1643,6 +1865,9 @@ func build():
 
 func begin():
  super()
+ wild=preload("res://systems/lowwild.gd").new(ctx)
+ wild.start()
+ thick=[.4,.7,1.,1.35][land().lights.step]
  ctx.earned=0
  follow_eye()
  stream(true)
@@ -1666,7 +1891,15 @@ func tick(dt):
  if chunk_time<=0.:
   chunk_time=.05
   stream()
+ wild.tick(dt)
+ grass_mat.set_shader_parameter("who",ctx.origin)
+ grass_mat.set_shader_parameter("cover",land().skin.get_shader_parameter("cover") if land().skin.get_shader_parameter("cover")!=null else 0.)
+ var more=[.4,.7,1.,1.35][land().lights.step]
+ if more!=thick:
+  thick=more
+  toss_out(turf,Vector2i(-999,-999),0)
  pass_time(dt)
+ for m in coats.values(): m.set_shader_parameter("cover",grass_mat.get_shader_parameter("cover"))
  for i in rotors.size(): rotors[i].rotation.z=ctx.elapsed*(.5+.06*(i%3))+i
  float_up(dt)
  if indoors(ctx.origin):

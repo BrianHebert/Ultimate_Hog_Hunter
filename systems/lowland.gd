@@ -1861,6 +1861,7 @@ func shoot():
 
 func startle(radius,at=null):
  if at==null: at=ctx.origin
+ if map.home and map.wild: map.wild.bang(at,radius)
  if not wire().boss():
   if ctx.elapsed>told_noise:
    told_noise=ctx.elapsed+.25
@@ -2227,8 +2228,17 @@ func run(dt):
    if e.has("car") and wire().boss(): map.seated(e,dt)
    else: foes.step(e,dt)
    continue
-  think(e,dt)
-  if not e.dead and not e.has("fly"): animate(e,dt)
+  var t=dt
+  if map.home and wire().boss() and e.alert<=0. and not e.person:
+   # Far from everybody every third frame is plenty.
+   e.nap=e.get("nap",rng.randi()%3)+1
+   e.owed=e.get("owed",0.)+dt
+   if e.nap%30==1: e.remote=wire().nearest_flat(e.p)>110.
+   if e.get("remote",false) and e.nap%3: continue
+   t=e.owed
+   e.owed=0.
+  think(e,t)
+  if not e.dead and not e.has("fly"): animate(e,t)
   if e.kind=="titan": star_ring(e)
  remains(dt)
  haul.tick(dt)
