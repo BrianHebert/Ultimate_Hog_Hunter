@@ -49,7 +49,7 @@ func fetch(url,into="",most=LIMIT):
 func safe(path):
  if not path is String or path=="" or path.length()>160 or path.begins_with("/") or ":" in path or "\\" in path or path.begins_with("runtime/"): return false
  for bit in path.split("/"): if bit in ["","..","."]: return false
- return path.get_extension().to_lower() in KINDS
+ return path.get_extension().to_lower() in KINDS or path.get_file()=="LICENSE"
 
 func proper(d):
  if not d is Dictionary or not d.get("files") is Dictionary or not d.get("build") is float or not d.get("at") is String or not d.at.is_valid_filename(): return false
