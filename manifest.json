@@ -1,7 +1,7 @@
 {
-"build": 54,
-"at": "20cff8dba766a40da2a69912297e22aebb077651",
-"note": "Calmer moon",
+"build": 55,
+"at": "3a040b2c8f56b3fbfaaa926995f224b3a91cf8ab",
+"note": "The map is an island with new mountains, a new dam and six towns",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -80,7 +80,7 @@
 10396
 ],
 "build.txt": [
-"64459cd36006fa4bb2f5314f2a1ad69c8cbbb95f319c5459b32a9cdc870b54aa",
+"4c82a221b575ce7fe118b2e8cdf0764bf4ef570a3017e80b6d3438af9095f376",
 3
 ],
 "craft.gd": [
@@ -140,8 +140,8 @@
 11057
 ],
 "maps/map.gd": [
-"d421093b9b879f7e24f775b9a9d4fa4f76daf7c0d8b184c70bd6b75acaaea3be",
-11967
+"eaf1d3a67ea30a20c1ea6df73a19aa64cc130d6b1f79ba85bebd37eddc052e42",
+12339
 ],
 "maps/paved.gd": [
 "042bf597d8fb0ab8da5aea098f4140e9f095fcfb02c958b170b3d54f6cd20064",
@@ -160,8 +160,8 @@
 4232
 ],
 "maps/world.gd": [
-"e551b2e210ba6b45f615695e34468e6049188e3e2e0c05e36b252c8ac6e64d3a",
-85553
+"d3ef69bf3eb7f9e0504b3c8aefc2fba0095c4814539846b0fa06f55318b1a908",
+91031
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -176,19 +176,19 @@
 8880212
 ],
 "models/wild.bin": [
-"decf74ce477b5828e23591b98431322e3caec132274a9f54d3d8765d393c7e57",
-2995163
+"e348563368b7d003774132f45da39a74efc9998db7ef102ce8fceaae9685fa15",
+3888685
 ],
 "models/world.bin": [
-"438d106b7302afa44bd4d58a47d1ff1488ff9cb025af1addd102a768b932966c",
-5988862
+"642d551ff0920539f4421b9e88106b5fadf86688f6552578bcba0514689cad5a",
+5362599
 ],
 "night_vision.gd": [
 "d143d3c99fed6be93eec8e2bdd6c80dfb07c0a669bdae523b5912f2f088cf2c0",
 14675
 ],
 "party.gd": [
-"07bd2f33d4704809a2ef8a09874750115582025504f4b0fcc2efd8f295104e3e",
+"4316bac484d084b7a897a20fc1dd144f0cd4d819fd5d99c9e6a1d153de16d061",
 19774
 ],
 "porch_session.gd": [
@@ -340,8 +340,8 @@
 19066
 ],
 "systems/lowland.gd": [
-"3f37f314c1c7bbbd6cc0a6b342671880030aec41ba3d179f12f1b445cc3a490e",
-92502
+"8601c6a725f300980fc3c81f64af1fa627873496e13ae1d7e2405362769b6b72",
+92614
 ],
 "systems/lowlight.gd": [
 "190c2bfb08aefda1a5cbc7f6601d61e90dda9fd572d9a661e854b5a783a29e0c",
@@ -360,8 +360,8 @@
 5370
 ],
 "systems/lowtruck.gd": [
-"a6f8cab0d600373edf8bb1d6210940d3bd3048f6205d7ff8da41407d4dfe6fe3",
-78951
+"47e9edd5e221f2c5147b1fea8a8e48e6f3e32b88903e5a70e0f63aca834ed026",
+78950
 ],
 "systems/lowwild.gd": [
 "9376c3306caf9092f5b73601d588ad39e7c2b958954f7b39cc5f8e70e098ef3d",
