@@ -1,7 +1,7 @@
 {
-"build": 46,
-"at": "8a6f63987018fb231728909daf3d73f927c9f0b4",
-"note": "The update button works again",
+"build": 47,
+"at": "985b41dbd7f0702759277f5a2c2f2bc43a161b47",
+"note": "Zoom the map",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -80,7 +80,7 @@
 10396
 ],
 "build.txt": [
-"25fc0e7096fc653718202dc30b0c580b8ab87eac11a700cba03a7c021bc35b0c",
+"31489056e0916d59fe3add79e63f095af3ffb81604691f21cad442a85c7be617",
 2
 ],
 "craft.gd": [
@@ -160,8 +160,8 @@
 4232
 ],
 "maps/world.gd": [
-"473f84de00245654e29814150d7a983edb8050104225a3651693708d30b4a753",
-49900
+"66c767aa0b214f06a6568dbd066784ee3db10534b2752f029a75fd6723d6ebe5",
+50752
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -188,8 +188,8 @@
 19637
 ],
 "porch_session.gd": [
-"613f3ce718197ef1fbbbfd3b46bb4cc9149df236a905ef99bc166ccb93aba3df",
-16436
+"db2ad0b8d3ab2cd018e22b7a10ccf2c8d3a1d1825b1b496ba9337124cc0bd74d",
+16940
 ],
 "project.godot": [
 "809301fec880fa774e0dd5412454a2855285d2d8ab14fdbb757f6ba175237755",
@@ -332,8 +332,8 @@
 27275
 ],
 "systems/lowkit.gd": [
-"13431be55d0d8c1ad01f6371ca5794d3e84071899d3df6fda3555aae34acaedf",
-18544
+"3d587e116b0005c314840b3899d65e6e3a3e83fe46844ebf06f686eb1b3e33d2",
+19066
 ],
 "systems/lowland.gd": [
 "13bbe1ad38eb9e0dbde55db3a334b31ee173f9bf113db286376f9de963c0f5db",
