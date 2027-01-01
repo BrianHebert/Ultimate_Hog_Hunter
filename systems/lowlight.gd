@@ -551,8 +551,8 @@ const AIR=[
  [0.5,"24467c","f29866","ff7a34","ff7c3a",1.9,.85,"9a7c86",.0016,.0042,"ffb080","ff9a70","ffa882","6a5a7c"],
  [5.,"2c5f9a","ffc48c","ffa04a","ffa35c",3.4,.68,"b89c90",.0013,.0034,"ffcf9a","ffd0a0","ffd8b0","8a7c98"],
  [14.,"2a6cae","f2dcc0","ffc880","ffd2a0",3.6,.48,"b0b4ba",.0011,.0024,"ffe6c4","fff0dc","fff2de","a8a6be"],
- [32.,"2268b4","b4d4ee","ffe6bc","ffeed6",3.3,.44,"a6bccc",.0011,.0020,"fff2de","ffffff","fffaf0","b2b8d0"],
- [60.,"1c62b4","a2cbee","fff2d8","fff4e6",3.3,.46,"9cb8d0",.0010,.0016,"fff8ec","ffffff","ffffff","b6bed6"]]
+ [32.,"2268b4","b4d4ee","ffe6bc","ffeed6",3.0,.44,"a6bccc",.0011,.0020,"fff2de","ffffff","fffaf0","b2b8d0"],
+ [60.,"1c62b4","a2cbee","fff2d8","fff4e6",2.95,.46,"9cb8d0",.0010,.0016,"fff8ec","ffffff","ffffff","b6bed6"]]
 
 func air(el,k):
  var i=0
@@ -664,10 +664,10 @@ func paint():
  # Eyes get used to the dark of a room, and to the glare outside after it.
  var inside=1. if land().map.indoors(ctx.origin) else 0.
  eyes=move_toward(eyes,lerpf(1.,1.45,inside*(1.-t)),ctx.get_process_delta_time()*.5)
- put(e,"ambient_light_energy",air(el,6)*(1. if land().map.home else lerpf(2.1 if ctx.level_id==1 else 1.5,1.,t))*lerpf(1.,mix("tube_sky",t)*lerpf(1.,.6,t),tubes))
+ put(e,"ambient_light_energy",air(el,6)*(lerpf(1.95,1.,t) if land().map.home else lerpf(2.1 if ctx.level_id==1 else 1.5,1.,t))*lerpf(1.,mix("tube_sky",t)*lerpf(1.,.6,t),tubes))
  # Shade is lit by the blue above, not by the fire at the horizon.
- put(e,"ambient_light_sky_contribution",lerpf(lerpf(.42,.34,low),1.,t))
- put(e,"ambient_light_color",Color("b4bccc").lerp(Color("8a9ccc"),low))
+ put(e,"ambient_light_sky_contribution",lerpf(lerpf(.20,.26,low),1.,t))
+ put(e,"ambient_light_color",Color("c4c4c4").lerp(Color("a0a9bf"),low))
  put(bounce,"light_color",Color("c9b27a").lerp(NIGHT.ground_color,t))
  put(bounce,"light_energy",lerpf(NIGHT.ground_energy,.10+.34*height,1.-t))
  put(bounce,"visible",true)

@@ -248,7 +248,7 @@ void fragment(){
  }
  vec3 d=texture(far,q/1408.).rgb;
  c=mix(c,d,smoothstep(260.,700.,away)*.9);
- ALBEDO=lin(c)*(1.-cover*cloud(at.xz-at.y*vec2(.9,.6)))*mix(vec3(.44,.54,.74),vec3(1.),sunny);
+ ALBEDO=lin(c)*(1.-cover*cloud(at.xz-at.y*vec2(.9,.6)))*mix(vec3(.48,.53,.61),vec3(1.),sunny);
 
  // Rock and snow are cut in flat faces, meadows only a little.
  vec3 flat_n=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
@@ -570,7 +570,8 @@ func worn(id):
  if k in ["shop","flat","chur","ruin","park","moti","tall"]: return land().coat(1)
  if k in ["hous","skil","sawm"]: return land().coat(2)
  if k in ["stil","shac","cabi","logp","logs","fenc","benc","crat","sawb","stal"]: return land().coat(3)
- if k in ["hood","arch","mono","rubb","bush"]: return land().coat(4)
+ if k in ["hood","arch"]: return land().coat(8)
+ if k in ["mono","rubb","bush"]: return land().coat(4)
  return land().coat(0)
 
 func set_scene():
@@ -581,9 +582,12 @@ func set_scene():
  for q in info.props:
   var id=info.ids[int(q[0])]
   if not L.lib.has(id): continue
-  var xf=Transform3D(Basis(Vector3.UP,q[4]).scaled(Vector3.ONE*q[5]),Vector3(q[1]-OFF.x,q[2]-LEVEL,q[3]-OFF.y))
+  # The old shop fronts look the other way from everything else.
+  var turn=PI if id.begins_with("shop") or id.begins_with("flat") else 0.
+  var xf=Transform3D(Basis(Vector3.UP,q[4]+turn).scaled(Vector3.ONE*q[5]),Vector3(q[1]-OFF.x,q[2]-LEVEL,q[3]-OFF.y))
   var box=L.lib[id][0].box
-  for row in L.lib[id].slice(1): box=box.merge(row.box)
+  if L.lib[id][0].name!="body" or not L.lib[id].any(func(row): return row.name in ["trim","leaf"]):
+   for row in L.lib[id].slice(1): box=box.merge(row.box)
   var tall_by=maxf(box.size.y,maxf(box.size.x,box.size.z))*q[5]
   var far=5000. if tall_by>20. else (2600. if tall_by>11. else (1100. if tall_by>3.6 else 380.))
   var side=1024. if far>2000. else (512. if far>1000. else 256.)
@@ -607,7 +611,14 @@ func set_scene():
   var list=batches[key]
   var middle=Vector3.ZERO
   for xf in list: middle+=xf.origin/list.size()
-  for part in L.lib[key[0]]:
+  for part in L.lib[key[0]]+L.lib.get(key[0]+"+",[]):
+   if L.lib.has(key[0]+"_far"):
+    fine_print(part,list,worn(key[0]),100.)
+    fine_print(L.lib[key[0]+"_far"][0],list,worn(key[0]),1100.,100.)
+    continue
+   if part.name in ["trim","leaf"] and key[1]>400.:
+    fine_print(part,list,L.coat(4) if part.name=="leaf" else worn(key[0]),185. if part.name=="trim" else 130.)
+    continue
    var m=MultiMesh.new()
    m.transform_format=MultiMesh.TRANSFORM_3D
    m.mesh=part.mesh
@@ -615,7 +626,7 @@ func set_scene():
    for i in list.size(): m.set_instance_transform(i,Transform3D(list[i].basis,list[i].origin-middle))
    var n=MultiMeshInstance3D.new()
    n.multimesh=m
-   n.material_override=worn(key[0])
+   n.material_override=L.coat(4) if part.name=="leaf" else worn(key[0])
    ctx.world.add_child(L.lights.fixed_part(n))
    n.position=middle
    if key[1]<3000.: n.visibility_range_end=key[1]+({2600.:600.,1100.:300.,380.:160.}[key[1]])
@@ -699,9 +710,35 @@ func extras(id,xf):
    foot.y=maxf(soil(foot),water_level(foot)-SWIM)
    ladders.append([foot,xf*Vector3(-3.4,2.13,0)])
 
+# Frames, ivy and such: a block at a time, only near you, and without shadows.
+func fine_print(part,list,mat,far,near=0.):
+ var blocks={}
+ for xf in list:
+  var k=Vector2i(floori(xf.origin.x/64.),floori(xf.origin.z/64.))
+  if not blocks.has(k): blocks[k]=[]
+  blocks[k].append(xf)
+ for k in blocks:
+  var middle=Vector3.ZERO
+  for xf in blocks[k]: middle+=xf.origin/blocks[k].size()
+  var m=MultiMesh.new()
+  m.transform_format=MultiMesh.TRANSFORM_3D
+  m.mesh=part.mesh
+  m.instance_count=blocks[k].size()
+  for i in blocks[k].size(): m.set_instance_transform(i,Transform3D(blocks[k][i].basis,blocks[k][i].origin-middle))
+  var n=MultiMeshInstance3D.new()
+  n.multimesh=m
+  n.material_override=mat
+  n.visibility_range_end=far
+  n.visibility_range_end_margin=10.
+  n.visibility_range_begin=near
+  n.visibility_range_begin_margin=10. if near>0. else 0.
+  ctx.world.add_child(land().off(n))
+  n.position=middle
+
 func build_in(q,sorts,cells,rings):
  var xf=q[1]
- for part in land().lib[q[0]]: sorts[q[3]].append_array(xf*part.tris)
+ for part in land().lib.get(q[0]+"_far",land().lib[q[0]]):
+  if not part.name in ["trim","leaf"]: sorts[q[3]].append_array(xf*part.tris)
  var flat=Vector2(xf.origin.x,xf.origin.z)
  var size=xf.basis.x.length()
  if THIN.has(q[0]):
@@ -759,7 +796,7 @@ void vertex(){
  VERTEX=(inverse(MODEL_MATRIX)*vec4(p,1.)).xyz;
  // Petals keep their own colour, blades take the one of the ground and get lighter at the tip.
  vec3 g=INSTANCE_CUSTOM.rgb*COLOR.rgb*(.78+.42*clamp(up*1.3,0.,1.));
- sunny=behind(root);tint=mix(COLOR.rgb,g,step(.5,COLOR.a))*mix(vec3(.50,.60,.80),vec3(1.),sunny)*(1.-cover*cloud(root.xz-root.y*vec2(.9,.6)));
+ sunny=behind(root);tint=mix(COLOR.rgb,g,step(.5,COLOR.a))*mix(vec3(.54,.59,.66),vec3(1.),sunny)*(1.-cover*cloud(root.xz-root.y*vec2(.9,.6)));
  NORMAL=normalize((inverse(mat3(MODEL_MATRIX))*vec3(NORMAL.x*.25,1.,NORMAL.z*.25)));
 }
 void fragment(){ALBEDO=lin(tint);ROUGHNESS=.95;SPECULAR=.08;BACKLIGHT=lin(tint)*.95*sunny;if(!FRONT_FACING)NORMAL=-NORMAL;}"""
@@ -949,7 +986,7 @@ func pave(key):
    # Years without repairs: patches and grass in the cracks.
    if kind==3:
     var luck=fposmod(sin(q[6]*78.2+j*31.7+q[0].x)*43758.5,1.)
-    if luck<.10: c=Color("87964f")
+    if luck<.10: c=Color("5c5e63")
     elif luck<.24: c=c.darkened(.16)
    list.append([rows[0][j],rows[0][j+1],rows[1][j+1],c])
    list.append([rows[0][j],rows[1][j+1],rows[1][j],c])
@@ -1037,7 +1074,19 @@ func finish(id,out):
  match id[0]:
   "grow":
    var root=Node3D.new()
-   for kind in out: root.add_child(many(land().lib[KINDS[kind]][0].mesh,out[kind],land().coat(4) if kind<26 else land().skin))
+   for kind in out:
+    var name=KINDS[kind]
+    var n=many(land().lib[name][0].mesh,out[kind],land().coat_for(name) if kind<26 else land().skin)
+    root.add_child(n)
+    if land().lib.has(name+"_far"):
+     # All its leaves up close, the plain shape from a distance.
+     var reach=170. if kind<7 or kind in [11,12,13,14,15] else 130.
+     n.visibility_range_end=reach
+     n.visibility_range_end_margin=8.
+     var far=many(land().lib[name+"_far"][0].mesh,out[kind],land().coat_for(name))
+     far.visibility_range_begin=reach
+     far.visibility_range_begin_margin=8.
+     root.add_child(far)
    ctx.world.add_child(root)
    leaves[key]=root
    shade_leaves(key)
@@ -1182,7 +1231,7 @@ void vertex(){
  if(max(abs(c.x),abs(c.y))<=reach+.5)VERTEX=vec3(0.);
  tone=.9+.2*fract(MODEL_MATRIX[3].x*3.17+MODEL_MATRIX[3].z*1.73);
 }
-void fragment(){ALBEDO=lin(COLOR.rgb*tone)*mix(vec3(.44,.54,.74),vec3(1.),sunny);ROUGHNESS=.95;SPECULAR=.1;BACKLIGHT=ALBEDO*.35*sunny;}"""
+void fragment(){ALBEDO=lin(COLOR.rgb*tone)*mix(vec3(.48,.53,.61),vec3(1.),sunny);ROUGHNESS=.95;SPECULAR=.1;BACKLIGHT=ALBEDO*.35*sunny;}"""
 
 func plain_tree(round):
  var list=[]

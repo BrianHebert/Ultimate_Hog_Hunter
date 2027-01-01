@@ -124,7 +124,7 @@ void fragment(){
  NORMAL=dot(n,VIEW)<0.?-n:n;
  vec3 c=lin(COLOR.rgb);
  float lit=1.-step(COLOR.a,.02);
- ALBEDO=c*lit*dim*(1.-cover*cloud(spot.xz-spot.y*vec2(.9,.6)))*mix(vec3(.44,.54,.74),vec3(1.),sunny);
+ ALBEDO=c*lit*dim*(1.-cover*cloud(spot.xz-spot.y*vec2(.9,.6)))*mix(vec3(.48,.53,.61),vec3(1.),sunny);
  EMISSION=c*(1.-lit)*1.25+vec3(1.,.13,.01)*heat*1.3;
  // The colour alpha says how dull a facet is. Shiny greys are bare metal,
  // shiny colours are paint, and dull greens are leaves that let light through.
@@ -155,12 +155,13 @@ const PAINTED="""
  vec3 w=normalize(wall);float away=length(spot-CAMERA_POSITION_WORLD);float near=1.-smoothstep(25.,90.,away);
  bool up=abs(w.y)>.5;float u=dot(spot.xz,normalize(vec2(-w.z,w.x)+.0001));vec2 q=up?spot.xz:vec2(u,spot.y);
  float most=max(COLOR.r,max(COLOR.g,COLOR.b));float full=(most-min(COLOR.r,min(COLOR.g,COLOR.b)))/max(most,.02);
- bool brown=COLOR.r>COLOR.g&&COLOR.g>COLOR.b&&full>.16;bool leaf=COLOR.g>COLOR.r*.93&&COLOR.g>COLOR.b*1.12&&full>.16;
+ bool brown=COLOR.r>COLOR.g&&COLOR.g>COLOR.b&&full>.16;bool leaf=(COLOR.g>COLOR.r*.93&&COLOR.g>COLOR.b*1.12&&full>.16)||(brown&&most>.74&&full>.5);bool plain=COLOR.a<.985&&COLOR.a>.955;bool slope=w.y>.5&&w.y<.965;
  if(sort<2.5&&COLOR.a>.95){
   c*=.86+.26*soft(q*.35)+.10*(soft(q*1.7)-.5);
+  if(slope&&!plain&&sort>.5){float row=floor(spot.y/.17);float one=dot1(vec2(row,floor((spot.x+spot.z)/.42+.5*mod(row,2.))));c*=1.+near*((one-.5)*.22-(1.-step(.22,fract(spot.y/.17)))*.30);}
   if(!up){c*=1.-.18*smoothstep(.55,.9,soft(vec2(u*1.3,spot.y*.11)));
-   if(sort>.5&&sort<1.5){float row=floor(spot.y/.32);vec2 b=vec2(u/.85+.5*mod(row,2.),spot.y/.32);vec2 f=fract(b);float gap=1.-step(.07,f.y)*step(.03,f.x);c*=1.+near*((dot1(vec2(floor(b.x),row))-.5)*.16-gap*.20);}
-   if(sort>1.5){float row=floor(spot.y/.26);c*=1.+near*((dot1(vec2(row,floor(u/3.1+row*.37)))-.5)*.14-(1.-step(.10,fract(spot.y/.26)))*.22);}
+   if(sort>.5&&sort<1.5&&!plain){float row=floor(spot.y/.32);vec2 b=vec2(u/.85+.5*mod(row,2.),spot.y/.32);vec2 f=fract(b);float gap=1.-step(.07,f.y)*step(.03,f.x);c*=1.+near*((dot1(vec2(floor(b.x),row))-.5)*.16-gap*.20);}
+   if(sort>1.5&&!plain){float row=floor(spot.y/.26);c*=1.+near*((dot1(vec2(row,floor(u/3.1+row*.37)))-.5)*.14-(1.-step(.10,fract(spot.y/.26)))*.22);}
   }else if(sort<1.5){c=mix(c,c*vec3(.62,.72,.50),.55*smoothstep(.60,.80,soft(spot.xz*.5+3.)*.7+soft(spot.xz*2.1)*.3)*near);}
  }else if(sort>2.5&&sort<3.5&&COLOR.a>.9){
   c*=.90+.18*soft(q*.8);
@@ -215,7 +216,10 @@ const PAINTED="""
   vec3 soil=lin(soilc);
   c=mix(c,soil*(.7+.55*n),gunk*.94);
   c=mix(c,soil*1.35,mud*.26*(.4+.6*max(w.y,0.))*(.5+n));
- }else if(sort>6.5&&COLOR.a<1.1){
+ }else if(sort>7.5){
+  float warp=soft(spot.xz*.12)*2.5+soft(spot.xz*.5)*.5;float band=soft(vec2((spot.y+warp)*1.1,3.))*.6+soft(vec2((spot.y+warp)*4.7,9.))*.4;
+  c*=.72+.56*band;c*=1.-near*.35*smoothstep(.03,.0,abs(soft(vec2(u*.8,spot.y*.25))-.5));c*=.95+.1*soft(q*8.);
+ }else if(sort>6.5&&!plain){
   float r1=soft(q*1.1)*.6+soft(q*4.3)*.4;float run=soft(vec2(u*5.,spot.y*.35));
   float rust=smoothstep(.52,.68,r1*.7+(up?.5:run)*.3+.03);
   gunk=rust*.9;
@@ -245,6 +249,7 @@ const WOODEN=["lodge","garage","cabin","barn","farmhouse","bench","fence","wfenc
 const RUSTY=["silo","tractor","genset","machine","windmill","barrel","hopper"]
 func coat_for(id):
  if id=="barrier": return skin
+ if id.begins_with("redrock"): return coat(8)
  if GROWN.any(func(k): return id.begins_with(k)): return coat(4)
  if id=="crate" or WOODEN.any(func(k): return id.begins_with(k)): return coat(3)
  if RUSTY.any(func(k): return id.begins_with(k)): return coat(7)
@@ -258,10 +263,38 @@ func read():
  # Bodies get a thin bright edge so they stand off the scenery.
  living=paint()
  living.set_shader_parameter("edge",.35)
- for path in [FILE,"res://models/wild.bin"]: read_file(FileAccess.open(path,FileAccess.READ))
+ read_file(FileAccess.open(FILE,FileAccess.READ))
+ read_wild()
  drop_mesh=gore_lump()
  stain_mesh=[]
  for i in 4: stain_mesh.append(splat(i))
+
+# The big world's models come packed and ready made. Parts called trim and leaf are
+# only for looks. A "new" part takes over from a plain model of the same name, which
+# stays around as the far off version.
+func read_wild():
+ var f=FileAccess.open("res://models/wild.bin",FileAccess.READ)
+ var size=f.get_32()
+ var d=f.get_buffer(f.get_length()-4).decompress(size,FileAccess.COMPRESSION_DEFLATE)
+ var at=4
+ for k in d.decode_u32(0):
+  var id=d.slice(at,at+16).get_string_from_ascii()
+  var part=d.slice(at+16,at+32).get_string_from_ascii()
+  var n=d.decode_u32(at+32)*3
+  at+=36
+  var points=d.slice(at,at+n*12).to_vector3_array()
+  at+=n*12
+  var normals=d.slice(at,at+n*12).to_vector3_array()
+  at+=n*12
+  var colors=d.slice(at,at+n*16).to_color_array()
+  at+=n*16
+  var mesh=build(points,normals,colors)
+  if part=="new":
+   lib[id+"_far"]=lib[id]
+   lib[id]=[]
+   part="body"
+  if not lib.has(id): lib[id]=[]
+  lib[id].append({"name":part,"parent":"","pivot":Vector3.ZERO,"mesh":mesh,"tris":points,"box":mesh.get_aabb()})
 
 func read_file(f):
  for k in f.get_32():
