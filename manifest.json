@@ -1,7 +1,7 @@
 {
-"build": 51,
-"at": "408c1991d8115da78ee77fac5516f0eee8ea371a",
-"note": "Build 51: New lighting and painted detail",
+"build": 52,
+"at": "23fb6b539a8a2687eeb1fcfe3acc133c96d4727f",
+"note": "New plants, ivy, buildings and landmarks",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -80,7 +80,7 @@
 10396
 ],
 "build.txt": [
-"9e62e6489fcc4bc58be7cb23e74d25cbfcc3732c1f70e8c37f12a756d1db9381",
+"6f3e559bbd93fa2f9b25cbd9b5f348a4b20c902d8e6498de5c28d73df8e2f571",
 3
 ],
 "craft.gd": [
@@ -160,8 +160,8 @@
 4232
 ],
 "maps/world.gd": [
-"8829221e188d2bd3ec75456eb573e5c407bd1854197f5f0b8257f242b5cbddf6",
-82775
+"f535557a16c972e4b9e89437d6c3d7c2b5fb4343250e1027e9201fc7c726e9b1",
+84896
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -176,8 +176,8 @@
 8880212
 ],
 "models/wild.bin": [
-"50de2ae2db6266828fdb379a8c99d3dcf56c084b2e8da6d5f85e4f7e027c53ce",
-859448
+"decf74ce477b5828e23591b98431322e3caec132274a9f54d3d8765d393c7e57",
+2995163
 ],
 "models/world.bin": [
 "438d106b7302afa44bd4d58a47d1ff1488ff9cb025af1addd102a768b932966c",
@@ -188,7 +188,7 @@
 14675
 ],
 "party.gd": [
-"26a993494304f30654214f49d9100f71d927345a3cdc590197db9c41720c8543",
+"b3fa6225bc0ee79747746cc0dce84cae56ebf37b532f819ba47f3ffb45f4ed3a",
 19637
 ],
 "porch_session.gd": [
@@ -340,12 +340,12 @@
 19066
 ],
 "systems/lowland.gd": [
-"5f4016c9269b6d3afb5319ce21a29bc341f243f7f90ef5bc38c1b37422ddac53",
-90554
+"fa81f80951ed413c2c7ca922cb565febc290c206e1006d75b5e9fb2ebd08a950",
+92164
 ],
 "systems/lowlight.gd": [
-"9ccd4535632555d498632b1edc3a6ff03a6a69a79e41f887135963a939defbdc",
-33198
+"fa3b2024247b6db180d44c334b191ec0d4324415923fb51e4098277305ce472a",
+33213
 ],
 "systems/lowlimbs.gd": [
 "0d0063b17125c381df262d9b9008af954e037e16cd678f2093c5e119775a48ef",
