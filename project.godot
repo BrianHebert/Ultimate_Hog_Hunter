@@ -1,0 +1,22 @@
+config_version=5
+[application]
+config/name="Ultimate Hog Hunter"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Bristle Ridge"
+run/main_scene="res://main.tscn"
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+[rendering]
+renderer/rendering_method="forward_plus"
+environment/ssao/quality=1
+environment/ssao/half_size=true
+environment/volumetric_fog/volume_size=96
+environment/volumetric_fog/volume_depth=64
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
+anti_aliasing/quality/msaa_3d=1
+environment/defaults/default_clear_color=Color(0.04,0.06,0.07,1)

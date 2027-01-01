@@ -1,0 +1,38 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/light_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+angle = Vector2(-42, -128)
+color = Color(0.6235, 0.7373, 1.0000, 1)
+energy = 0.032
+softness = 0.45
+bounce = 1.0
+shafts = 6.0
+shadow_opacity = 0.95
+zenith = Color(0.0157, 0.0235, 0.0588, 1)
+horizon = Color(0.0431, 0.0784, 0.1490, 1)
+halo = Color(0.1725, 0.2549, 0.4314, 1)
+sky_fill = 0.075
+stars = 1.0
+cloud_lit = Color(0.1137, 0.1529, 0.2510, 1)
+cloud_shade = Color(0.0314, 0.0471, 0.0941, 1)
+ground_color = Color(0.2902, 0.4157, 0.5412, 1)
+ground_energy = 0.02
+air_color = Color(0.0196, 0.0353, 0.0588, 1)
+distance_haze = 0.0042
+sky_in_haze = 0.6
+volume_haze = 0.007
+volume_color = Color(0.6588, 0.7529, 0.9412, 1)
+ground_mist = 0.035
+exposure = 1.0
+contrast = 1.04
+saturation = 1.12
+glow = 0.8
+lamps = 1.0
+fire = 2.4
+headlights = 3.2
+tube_exposure = 4.0
+tube_sky = 9.0
+tube_sun = 9.0
