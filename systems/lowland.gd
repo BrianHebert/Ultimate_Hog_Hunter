@@ -149,7 +149,12 @@ func read():
  # Bodies get a thin bright edge so they stand off the scenery.
  living=paint()
  living.set_shader_parameter("edge",.35)
- var f=FileAccess.open(FILE,FileAccess.READ)
+ for path in [FILE,"res://models/wild.bin"]: read_file(FileAccess.open(path,FileAccess.READ))
+ drop_mesh=gore_lump()
+ stain_mesh=[]
+ for i in 4: stain_mesh.append(splat(i))
+
+func read_file(f):
  for k in f.get_32():
   var id=f.get_buffer(16).get_string_from_ascii()
   var part=f.get_buffer(16).get_string_from_ascii()
@@ -173,9 +178,6 @@ func read():
   var mesh=build(points,normals,colors)
   if not lib.has(id): lib[id]=[]
   lib[id].append({"name":part,"parent":parent,"pivot":pivot,"mesh":mesh,"tris":points,"box":mesh.get_aabb()})
- drop_mesh=gore_lump()
- stain_mesh=[]
- for i in 4: stain_mesh.append(splat(i))
 
 func build(points,normals,colors):
  var arrays=[]
@@ -676,7 +678,9 @@ func think(e,dt):
   if apart.length()<need and apart.length()>.01:
    var shift=apart.normalized()*minf(need-apart.length(),dt*3.)
    next+=Vector3(shift.x,0,shift.y)
- e.p=slide(next,k[5])
+ next=slide(next,k[5])
+ if map.home: next=map.no_climb(e.p,next,2.6)
+ e.p=next
  e.p.y=map.hog_floor(e.p)
  e.beat+=e.v*dt*(4.4 if e.person else [3.9,3.3,1.75][["forager","pack","titan"].find(e.kind)])
  if e.bleed>0.:
@@ -2041,6 +2045,7 @@ func walk(dt):
    next.z=e.p.z+gap.y
  if haul.hold: next=haul.tether(next)
  if not trucks.bed: next=slide(next,.36)
+ if map.home and not trucks.bed: next=map.no_climb(ctx.origin,next)
  ctx.vertical-=dt*13.
  next.y=ctx.origin.y+ctx.vertical*dt
  if trucks.bed: next=trucks.bed_step(next,dt)

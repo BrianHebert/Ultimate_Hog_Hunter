@@ -10,15 +10,15 @@ const N=2048
 const CELL=4.
 const HALF=4096.
 const OFF=Vector2(3496,3480)
-const LEVEL=17.          # height of the lodge yard in the file
-const WATER=-17.         # where every lake and river stands
+const LEVEL=28.          # height of the lodge yard in the file
+const WATER=-28.         # where every lake and river stands
 const SWIM=1.25          # your feet never hang deeper than this
 const CHUNK=128.
 const SIDE=64            # chunks along one edge
 const SEE=3              # chunks with full trees around the eye
 const PAVED=19
 const MUD=18
-const AREAS=["THE MIDDLE","THE NORTH","TITAN WOOD","THE MOUNTAINS","THE MEADOWS","HOME","THE HOLLOWS"]
+const AREAS=["THE RIDGES","THE HIGH NORTH","TITAN WOOD","THE PEAKS","THE MEADOWS","HOME","THE RED HOLLOWS","HOGWALLOW SWAMP","THE BURN","THE GIANTS","PORTER CITY","LONG LAKE","CREEK CANYON","FORT GRUNT","OLD FAIRGROUND","THE QUARRY","DAM LAKE"]
 static var store={}
 var tall:PackedFloat32Array
 var hue:PackedByteArray
@@ -91,6 +91,26 @@ func height(p):
   if y>-INF: return y
  return soil(p)
 
+# The mountain lake behind the dam stands higher than all the rest.
+var tarn=[]
+func water_level(p):
+ if tarn and Vector2((p.x-tarn[0].x)/295.,(p.z-tarn[0].z)/221.).length()<1.3: return tarn[1]
+ return WATER
+
+# Steep ground cannot be walked up, only around.
+func no_climb(from,to,most=1.25):
+ var d=Vector2(to.x-from.x,to.z-from.z)
+ if d.length()<.0005: return to
+ var a=height(from)
+ if height(to)-a<=d.length()*most+.02 or height(to)-from.y<.25: return to
+ var g=steepness(from)
+ if g.length()>.1:
+  g=g.normalized()
+  d-=g*maxf(0.,d.dot(g))
+  var q=Vector3(from.x+d.x,to.y,from.z+d.y)
+  if height(q)-a<=d.length()*most+.02: return q
+ return Vector3(from.x,to.y,from.z)
+
 func bed(p): return soil(p)
 func paint_at(p):
  var x=clampi(int((p.x+OFF.x+HALF)/CELL),0,N-1)
@@ -105,15 +125,17 @@ func track_width(): return 1.5
 func paved_at(p): return paint_at(p)==PAVED
 func steepness(p): return Vector2(soil(p+Vector3(2,0,0))-soil(p-Vector3(2,0,0)),soil(p+Vector3(0,0,2))-soil(p-Vector3(0,0,2)))/4.
 
-func wet(p): return minf(WATER-p.y,1.25) if p.y<WATER-.12 and soil(p)<WATER else 0.
+func wet(p):
+ var w=water_level(p)
+ return minf(w-p.y,1.25) if p.y<w-.12 and soil(p)<w else 0.
 
 # Over deep water you float with your shoulders out.
 func deck(p):
- if p.y<WATER+1. and soil(p)<WATER-SWIM and on_bridge(p)==-INF: return WATER-SWIM
+ var w=water_level(p)
+ if p.y<w+1. and soil(p)<w-SWIM and on_bridge(p)==-INF: return maxf(w-SWIM,super(p))
  return super(p)
 
-func hog_floor(p): return maxf(height(p),WATER-.55)
-func over_water(p): return soil(p)<WATER and on_bridge(p)==-INF
+func hog_floor(p): return maxf(height(p),water_level(p)-.55)
 
 func rim(p,gap):
  var q=Vector2(p.x,p.z)+OFF
@@ -126,7 +148,7 @@ func rim(p,gap):
  # Only trucks ask with exactly two metres: deep water and steep banks stop them.
  if gap==2.:
   if on_bridge(p)>-INF: return []
-  var deep=WATER-soil(p)
+  var deep=water_level(p)-soil(p)
   var s=steepness(p)
   if deep>.95: return [p-Vector3(-s.x,0,-s.y).normalized()*.12,Vector3(-s.x,0,-s.y).normalized()]
   if s.length()>.78: return [p,Vector3(s.x,0,s.y).normalized()]
@@ -138,7 +160,7 @@ func open_ground(p,gap):
 
 func places():
  var out=[["LODGE",Vector3.ZERO]]
- for k in [["town","TOWN"],["gas","GAS"],["farm1","FARM"],["farm2","FARM"],["farm3","FARM"],["dock","LAKE"],["mine","OLD MINE"],["clearing","CLEARING"],["tower3","SUMMIT"]]: out.append([k[1],sites[k[0]][0]])
+ for k in [["town","PORTER CITY"],["gas","GAS"],["farm1","FARM"],["farm2","FARM"],["farm3","FARM"],["dock","PIER"],["mine","OLD MINE"],["clearing","STONE RING"],["tower3","OBSERVATORY"],["fort","FORT GRUNT"],["fair","FAIRGROUND"],["pit","QUARRY"],["mill","SAWMILL"],["bog","SWAMP"],["plane","CRASH SITE"],["ruin","RUINS"],["trailhead","SKI LODGE"],["park","TRAILERS"],["motel","MOTEL"]]: out.append([k[1],sites[k[0]][0]])
  return out
 
 # ---------------------------------------------------------------- drawing the ground
@@ -150,13 +172,13 @@ render_mode cull_disabled;
 uniform highp sampler2D tall:filter_nearest,repeat_disable;
 uniform usampler2D hue:filter_nearest,repeat_disable;
 uniform sampler2D far:filter_linear_mipmap,repeat_disable;
-uniform vec3 paint[24];
+uniform vec3 paint[32];
 uniform vec2 snap; uniform float cell=4.; uniform float rim=64.; uniform vec2 eye;
 uniform float cover=0.; uniform vec4 inner=vec4(0.);
 const vec2 OFF=vec2(3496.,3480.);
 varying vec3 at;
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
-float h(vec2 p){ivec2 i=clamp(ivec2(round((p+OFF+4096.)/4.)),ivec2(0),ivec2(2048));return texelFetch(tall,i,0).r-17.;}
+float h(vec2 p){ivec2 i=clamp(ivec2(round((p+OFF+4096.)/4.)),ivec2(0),ivec2(2048));return texelFetch(tall,i,0).r-28.;}
 void vertex(){
  vec2 g=VERTEX.xz;
  vec2 p=g*cell+snap;
@@ -187,6 +209,8 @@ void fragment(){
  // Close by the roads are strips of their own, see pave().
  if((k==18||k==19)&&away<230.)k=20;
  vec3 c=paint[k];
+ // Red rock lies in bands, the same height everywhere.
+ if(k==21||k==23){float t=fract(at.y/11.+.06*sin(at.x*.02)+.05*sin(at.z*.027));c=mix(mix(paint[21],paint[23],step(.38,t)),vec3(.86,.62,.44),step(.82,t));}
  uint b=uint(i.x)*374761393u+uint(i.y)*668265263u+uint(side)*2246822519u;
  b=(b^(b>>13u))*1274126177u;
  float n=float((b^(b>>16u))&1023u)/1023.;
@@ -198,13 +222,13 @@ void fragment(){
  // Rock and snow are cut in flat faces, meadows only a little.
  vec3 flat_n=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
  if(dot(flat_n,VIEW)<0.)flat_n=-flat_n;
- NORMAL=normalize(mix(NORMAL,flat_n,(k>6&&k<10)?1.:.3));
+ NORMAL=normalize(mix(NORMAL,flat_n,(k>6&&k<10)||(k>20&&k<25)||k==31?1.:.3));
  ROUGHNESS=.95;SPECULAR=.12;
 }"""
-const PAINT=["8fae58","86a552","98b45f","68864a","5c7a40","7a764a","b4b060","7a8e5c","8a8884","ecf0f2","968060","d4c08a","78846a","466468","cfae5a","a97f52","d8bd6c","7ca04c","b08a58","6c6e74","9ea058"]
+const PAINT=["8fae58","86a552","98b45f","68864a","5c7a40","7a764a","b4b060","7a8e5c","8a8884","ecf0f2","968060","d4c08a","78846a","466468","cfae5a","a97f52","d8bd6c","7ca04c","b08a58","6c6e74","9ea058","b8674a","d09a6a","a9583f","4c4845","65724a","6b5a42","cdb45c","9c9b95","9fac6a","6f8f45","5e5a58"]
 const LAKE="""shader_type spatial;
 render_mode cull_disabled,depth_draw_always;
-uniform highp sampler2D tall:filter_linear,repeat_disable;
+uniform highp sampler2D tall:filter_linear,repeat_disable;uniform float level=-28.;
 varying vec3 at;
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
 float w(vec2 p){return .05*sin(p.x*.9+TIME*1.1)+.045*sin(p.y*1.2-TIME*.9)+.04*sin((p.x+p.y)*.5+TIME*.7);}
@@ -218,8 +242,9 @@ void fragment(){
  float away=length(at-CAMERA_POSITION_WORLD);
  n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(60.,700.,away)));
  NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
- float deep=-17.-(texture(tall,(at.xz+vec2(3496.,3480.)+4096.)/8192.).r-17.);
+ float deep=level-(texture(tall,(at.xz+vec2(3496.,3480.)+4096.)/8192.).r-28.);
  ALBEDO=lin(mix(vec3(.43,.66,.64),vec3(.17,.38,.47),smoothstep(.2,6.,deep))+.03*fract(sin(dot(i,vec2(12.98,78.2)))*43758.5));
+ vec2 bog=(at.xz+vec2(3496.,3480.)-vec2(-2580.,1680.))/vec2(900.,560.);ALBEDO=mix(ALBEDO,lin(vec3(.36,.42,.27)),.85*(1.-smoothstep(.75,1.15,length(bog))));
  ROUGHNESS=.14;METALLIC=.1;SPECULAR=.7;
  ALPHA=mix(mix(.55,.93,smoothstep(.0,3.5,deep)),.98,pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.));
 }"""
@@ -261,7 +286,7 @@ func field_map(from):
     out.fill_rect(Rect2i(int(q.x)-wide/2,int(q.y)-wide/2,wide,wide),color)
  ink.call(info.river,7,Color("4f8794"))
  ink.call(info.creek,5,Color("4f8794"))
- for k in info.roads: ink.call(info.roads[k],6 if info.wide[k][1]>0 else (5 if info.wide[k][0]>1.5 else 3),Color("3e4046") if info.wide[k][1]>0 else Color("d9b98a"))
+ for k in info.roads: ink.call(info.roads[k],6 if info.wide[k][1]>0 and info.wide[k][1]<3 else (5 if info.wide[k][0]>1.5 else 3),Color("3e4046") if info.wide[k][1]>0 else Color("d9b98a"))
  return out
 
 func draw_ground():
@@ -277,7 +302,7 @@ func draw_ground():
  # Byte pictures read back as fractions, so turn them into numbers again.
  shader.code=GROUND.replace("usampler2D hue","sampler2D hue").replace("int(texelFetch(hue,i,0).r)","int(round(texelFetch(hue,i,0).r*255.))")
  var colors=PackedVector3Array()
- for k in 24:
+ for k in 32:
   var c=Color(PAINT[mini(k,PAINT.size()-1)])
   colors.append(Vector3(c.r,c.g,c.b))
  var full=grid(false)
@@ -327,7 +352,11 @@ func follow_eye():
 
 # ---------------------------------------------------------------- trees, stones and solid ground
 
-const KINDS=["pine0","pine1","pine2","birch0","birch1","birch2","dead","rock0","rock1","rock2","bush"]
+const KINDS=["pine0","pine1","pine2","birch0","birch1","birch2","dead","rock0","rock1","rock2","bush","oak0","oak1","giant0","giant1","cypress","burnt0","burnt1","juniper","redrock0","redrock1","mossrock","fern"]
+const ROCKS=[7,8,9,19,20,21]
+const SOFT=[10,22]
+const WIDTH={13:.2,14:.2,15:.2}      # how thick a trunk is for its size, .13 for the rest
+const LOOK=[0,0,0,1,1,1,-1,-1,-1,-1,-1,2,2,3,3,2,-1,-1,-1]    # which plain tree stands in for it far away
 const BLOCK=4            # chunks along one edge of a far block
 const FAR=5              # blocks with plain trees around the eye
 var leaves={}            # chunk -> node with its trees
@@ -392,45 +421,178 @@ func harden(key):
  var wood=PackedVector3Array()
  var stone=PackedVector3Array()
  var cells={}
+ var rings={}
  var at=key.y*SIDE+key.x
  for i in range(first[at],first[at+1]):
   var t=thing(i)
-  if t[1]==10: continue
-  var rock=t[1]>6
-  var r=.43*t[2] if rock else maxf(.16,.13*t[2])
+  if t[1] in SOFT: continue
+  var rock=t[1] in ROCKS
+  var r=.43*t[2] if rock else maxf(.16,WIDTH.get(t[1],.13)*t[2])
   if rock and t[2]<.9: continue
   var xf=Transform3D(Basis(Vector3.UP,t[3]).scaled(Vector3.ONE*t[2]),t[0])
-  if rock: stone.append_array(xf*rock_tris[t[1]-7])
+  if rock: stone.append_array(xf*rock_tris[t[1]])
   else: wood.append_array(xf*trunk_tris)
   var pad=[Vector2(t[0].x,t[0].z),r]
   var far=r+1.6
-  for cx in range(floori((pad[0].x-far)/8.),floori((pad[0].x+far)/8.)+1):
-   for cz in range(floori((pad[0].y-far)/8.),floori((pad[0].y+far)/8.)+1):
-    var k=Vector2i(cx,cz)
-    if not cells.has(k): cells[k]=[]
-    cells[k].append(pad)
- return [faces,wood,stone,cells]
+  into(cells,pad,far)
+  into(rings,pad,far)
+ var metal=PackedVector3Array()
+ var soft=PackedVector3Array()
+ for q in around_here.get(key,[]): build_in(q,{"wood":wood,"stone":stone,"metal":metal,"dirt":soft,"glass":stone},cells,rings)
+ return [faces,wood,stone,metal,soft,cells,rings]
+
+func into(cells,pad,far):
+ for cx in range(floori((pad[0].x-far)/8.),floori((pad[0].x+far)/8.)+1):
+  for cz in range(floori((pad[0].y-far)/8.),floori((pad[0].y+far)/8.)+1):
+   var k=Vector2i(cx,cz)
+   if not cells.has(k): cells[k]=[]
+   cells[k].append(pad)
+
+# ---------------------------------------------------------------- what stands around by the hundreds
+
+# Buildings, wrecks, rails and all the rest come from the file. They are drawn in
+# batches and only get solid where somebody is.
+const FREE=["chair","fire","tyres"]
+const THIN={"streetlamp":.16,"mailbox":.2,"barrel":.32,"lantern":.1}
+var around_here={}       # chunk -> [[model, transform, walls, what it is made of]]
+func set_scene():
+ around_here={}
+ var L=land()
+ var batches={}
+ var made_of={}
+ for q in info.props:
+  var id=info.ids[int(q[0])]
+  if not L.lib.has(id): continue
+  var xf=Transform3D(Basis(Vector3.UP,q[4]).scaled(Vector3.ONE*q[5]),Vector3(q[1]-OFF.x,q[2]-LEVEL,q[3]-OFF.y))
+  var box=L.lib[id][0].box
+  for row in L.lib[id].slice(1): box=box.merge(row.box)
+  var tall_by=maxf(box.size.y,maxf(box.size.x,box.size.z))*q[5]
+  var far=5000. if tall_by>20. else (2600. if tall_by>11. else (1100. if tall_by>3.6 else 380.))
+  var side=1024. if far>2000. else (512. if far>1000. else 256.)
+  var key=[id,far,Vector2i(floori(xf.origin.x/side),floori(xf.origin.z/side))]
+  if not batches.has(key): batches[key]=[]
+  batches[key].append(xf)
+  if not made_of.has(id): made_of[id]=MADE.get(id,ctx.sound.stuff(id))
+  if id in FREE: continue
+  var c=chunk_of(xf.origin)
+  if not around_here.has(c): around_here[c]=[]
+  var walls=[]
+  if not THIN.has(id):
+   if info.walls.has(id):
+    for w in info.walls[id]: walls.append([Vector2(w[0],w[1]),Vector2(w[2],w[3])])
+   else:
+    var m=box.get_center()
+    walls.append([Vector2(m.x,m.z),Vector2(box.size.x,box.size.z)*.47])
+  around_here[c].append([id,xf,walls,made_of[id]])
+  extras(id,xf)
+ for key in batches:
+  var list=batches[key]
+  var middle=Vector3.ZERO
+  for xf in list: middle+=xf.origin/list.size()
+  for part in L.lib[key[0]]:
+   var m=MultiMesh.new()
+   m.transform_format=MultiMesh.TRANSFORM_3D
+   m.mesh=part.mesh
+   m.instance_count=list.size()
+   for i in list.size(): m.set_instance_transform(i,Transform3D(list[i].basis,list[i].origin-middle))
+   var n=MultiMeshInstance3D.new()
+   n.multimesh=m
+   n.material_override=L.skin
+   ctx.world.add_child(L.lights.fixed_part(n))
+   n.position=middle
+   if key[1]<3000.: n.visibility_range_end=key[1]+({2600.:600.,1100.:300.,380.:160.}[key[1]])
+
+const MADE={"tank":"metal","hangar":"metal","engine":"metal","boxcar0":"metal","boxcar1":"metal","container0":"metal","container1":"metal","container2":"metal","pylon":"metal","radio":"metal","watertower":"metal","ferris":"metal","carousel":"wood","fuselage":"metal","wing":"metal","tail":"metal","digger":"metal","conveyor":"metal","liftpost":"metal","turbine":"metal","trailer0":"metal","trailer1":"metal","diner":"metal","stilt":"wood","sawmill":"wood","logstack":"wood","house0":"wood","house1":"wood","house2":"wood","house3":"wood","skilodge":"wood","boat":"wood","billboard0":"wood","billboard1":"wood","sandbags":"dirt","bushwall":"dirt","tentbig":"dirt"}
+
+# Places to climb up to.
+func extras(id,xf):
+ var yaw=xf.basis.get_euler().y
+ match id:
+  "watertower":
+   var top=xf.origin.y+17.05
+   add_deck(xf.origin,yaw,Vector2(5.,5.),top)
+   var foot=xf*Vector3(0,0,-6.3)
+   foot.y=soil(foot)
+   ladders.append([foot,xf*Vector3(0,17.05,-4.9)])
+  "parking":
+   for k in 3: add_deck(xf.origin,yaw,Vector2(17.,11.),xf.origin.y+3.3+k*3.2)
+   for k in 3:
+    var a=xf*Vector3(-17.7 if k==0 else -16.4,3.2*k+.1,3.4*k-3.)
+    if k==0: a.y=soil(a)
+    ladders.append([a,xf*Vector3(-16.4,3.3+k*3.2,3.4*k-3.)])
+  "stilt":
+   add_deck(xf.origin,yaw,Vector2(4.,3.75),xf.origin.y+2.13)
+   var foot=xf*Vector3(-4.8,0,0)
+   foot.y=maxf(soil(foot),water_level(foot)-SWIM)
+   ladders.append([foot,xf*Vector3(-3.4,2.13,0)])
+
+func build_in(q,sorts,cells,rings):
+ var xf=q[1]
+ for part in land().lib[q[0]]: sorts[q[3]].append_array(xf*part.tris)
+ var flat=Vector2(xf.origin.x,xf.origin.z)
+ var size=xf.basis.x.length()
+ if THIN.has(q[0]):
+  var pad=[flat,THIN[q[0]]*size]
+  into(cells,pad,pad[1]+1.6)
+  into(rings,pad,pad[1]+1.6)
+  return
+ var back=xf.affine_inverse()
+ for w in q[2]:
+  var far=(w[0].abs()+w[1]).length()*size
+  into(cells,[flat,far,back,xf,w[0],w[1]],far+1.6)
+  var step=.55/size
+  var nx=maxi(1,ceili(w[1].x*2./step))
+  var nz=maxi(1,ceili(w[1].y*2./step))
+  for i in nx+1:
+   for j in nz+1:
+    if i>0 and i<nx and j>0 and j<nz: continue
+    var p=xf*Vector3(w[0].x-w[1].x+w[1].x*2.*i/nx,0,w[0].y-w[1].y+w[1].y*2.*j/nz)
+    into(rings,[Vector2(p.x,p.z),.15],.2)
 
 func mow(key):
  var r=RandomNumberGenerator.new()
  r.seed=key.x*977+key.y
  var low=Vector3(key.x*CHUNK-HALF-OFF.x,0,key.y*CHUNK-HALF-OFF.y)
- var out=PackedFloat32Array()
- for i in 2600:
+ var out={}
+ for i in 2800:
   var p=low+Vector3(r.randf()*CHUNK,0,r.randf()*CHUNK)
-  if paint_at(p)>7 or absf(p.x)<12. and p.z>-9. and p.z<12. or absf(p.x-18.)<8. and absf(p.z-3.)<8.: continue
+  var luck=r.randf()
+  var size=r.randf_range(.8,1.6)
+  var turn=r.randf()*TAU
+  if absf(p.x)<12. and p.z>-9. and p.z<12. or absf(p.x-18.)<8. and absf(p.z-3.)<8.: continue
+  var id="tuft%d"%(i%2)
+  match paint_at(p):
+   29: id="flowers%d"%(int(absf(p.x)*.013+absf(p.z)*.017)%3) if luck<.75 else id
+   6,27:
+    if luck<.7: id="straw"
+   14,16: id="straw"
+   25,26:
+    if luck>.6 or soil(p)>WATER+4.: continue
+    id="reed"
+   11,10:
+    if luck>.12 or soil(p)>water_level(p)+2.5: continue
+    id="reed"
+   22: 
+    if luck>.05: continue
+    id="straw"
+   0,1,2,3,4,5,7,20,30:
+    if luck<.03: id="flowers%d"%(i%3)
+   _: continue
   p.y=soil(p)-.02
-  out.append_array(row12([p,0,r.randf_range(.8,1.6),r.randf()*TAU]))
+  if not out.has(id): out[id]=PackedFloat32Array()
+  out[id].append_array(row12([p,0,size,turn]))
  return out
 
 # Roads and footpaths: strips that follow the ground, two metres at a time.
 var lanes={}
 func sort_roads():
  lanes={}
+ var lift=0.
  for k in info.roads:
+  lift+=.0016
   var line=info.roads[k]
   var half=info.wide[k][0]
-  var tar=info.wide[k][1]>0
+  var tar=int(info.wide[k][1])
   var p=PackedVector3Array()
   for q in line: p.append(Vector3(q[0]-OFF.x,0,q[1]-OFF.y))
   # Even steps along the line, with the direction at each of them.
@@ -447,51 +609,80 @@ func sort_roads():
    var b=(next-spots[maxi(0,i-1)]).normalized().cross(Vector3.UP)
    var key=chunk_of(spots[i])
    if not lanes.has(key): lanes[key]=[]
-   lanes[key].append([spots[i],spots[i+1],a,b,half,tar,i])
+   lanes[key].append([spots[i],spots[i+1],a,b,half,tar,i,lift])
 
 func pave(key):
  var list=[]
  for q in lanes.get(key,[]):
-  var tone=Color("6c6e74") if q[5] else (Color("b08a58") if q[4]>1.5 else Color("a98f62"))
+  # 0 dirt, 1 tar, 2 rails, 3 a street in town
+  var kind=q[5]
+  if kind==2:
+   rails(list,q)
+   continue
+  var tone=Color("6c6e74") if kind==1 else (Color("77787c") if kind==3 else (Color("b08a58") if q[4]>1.5 else Color("a98f62")))
   var rows=[]
   for e in 2:
    var row=[]
    for u in [-1.,-.34,.34,1.]:
-    var ragged=0. if q[5] else .22*sin((q[6]+e)*1.7+u*3.)
+    var ragged=0. if kind else .22*sin((q[6]+e)*1.7+u*3.)
     var p=q[e]+q[2+e]*(u*(q[4]+ragged*absf(u)))
-    p.y=soil(p)+(.07 if absf(u)<.5 else .035)
+    p.y=soil(p)+(.07 if absf(u)<.5 else .035)+q[7]
     row.append(p)
    rows.append(row)
   for j in 3:
    var c=tone.lightened(.05*fposmod(sin(q[6]*12.9+j*7.1)*43.7,1.))
-   if not q[5] and j==1: c=c.lightened(.04)
-   var a=rows[0][j]
-   var b=rows[0][j+1]
-   var d=rows[1][j]
-   var f=rows[1][j+1]
-   list.append([a,b,f,c])
-   list.append([a,f,d,c])
-  if q[5] and q[6]%5<2:
-   var w=Color("d8b65a")
+   if not kind and j==1: c=c.lightened(.04)
+   # Years without repairs: patches and grass in the cracks.
+   if kind==3:
+    var luck=fposmod(sin(q[6]*78.2+j*31.7+q[0].x)*43758.5,1.)
+    if luck<.10: c=Color("87964f")
+    elif luck<.24: c=c.darkened(.16)
+   list.append([rows[0][j],rows[0][j+1],rows[1][j+1],c])
+   list.append([rows[0][j],rows[1][j+1],rows[1][j],c])
+  if kind and q[6]%5<2: strip(list,q,-.08,.08,.085+q[7],Color("d8b65a"))
+  if kind==3:
+   for s in [-1.,1.]: strip(list,q,s*(q[4]+.1),s*(q[4]+1.7),.14,Color("a5a49d").darkened(.05*(q[6]%3)))
+ return list
+
+func strip(list,q,a,b,up,color):
+ var z=[]
+ for e in 2:
+  for u in [a,b]:
+   var p=q[e]+q[2+e]*u
+   p.y=soil(p)+up
+   z.append(p)
+ list.append([z[0],z[1],z[3],color])
+ list.append([z[0],z[3],z[2],color])
+
+func rails(list,q):
+ strip(list,q,-1.9,1.9,.05,Color("8d8678").darkened(.05*(q[6]%2)))
+ for k in 3:
+  var c=q[0].lerp(q[1],(k+.5)/3.)
+  c.y=soil(c)+.1
+  var way=(q[1]-q[0]).normalized()*.13
+  var side=q[2]*1.25
+  list.append([c-side-way,c+side-way,c+side+way,Color("5c4433")])
+  list.append([c-side-way,c+side+way,c-side+way,Color("5c4433")])
+ for s in [-.72,.72]:
+  strip(list,q,s-.05,s+.05,.2,Color("8f8a86"))
+  for d in [-.05,.05]:
    var z=[]
    for e in 2:
-    for u in [-.08,.08]:
-     var p=q[e]+q[2+e]*u
-     p.y=soil(p)+.085
-     z.append(p)
-   list.append([z[0],z[1],z[3],w])
-   list.append([z[0],z[3],z[2],w])
- return list
+    var p=q[e]+q[2+e]*(s+d)
+    p.y=soil(p)
+    z.append(p)
+   list.append([z[0]+Vector3.UP*.05,z[1]+Vector3.UP*.05,z[1]+Vector3.UP*.2,Color("6b5a50")])
+   list.append([z[0]+Vector3.UP*.05,z[1]+Vector3.UP*.2,z[0]+Vector3.UP*.2,Color("6b5a50")])
 
 # Far away a tree is two cones, and a whole block of forest is one drawing.
 func plant(key):
- var rows=[PackedFloat32Array(),PackedFloat32Array()]
+ var rows=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
  for cz in BLOCK:
   for cx in BLOCK:
    var c=(key.y*BLOCK+cz)*SIDE+key.x*BLOCK+cx
    for i in range(first[c],first[c+1]):
     var kind=green.decode_u16(i*8+4)
-    if kind<6: rows[int(kind>2)].append_array(row12(thing(i)))
+    if kind<19 and LOOK[kind]>=0: rows[LOOK[kind]].append_array(row12(thing(i)))
  return rows
 
 func start_job(what,key):
@@ -533,7 +724,7 @@ func finish(id,out):
    shade_leaves(key)
   "harden":
    var bodies=[]
-   for k in 3:
+   for k in 5:
     if out[k].is_empty(): continue
     var b=StaticBody3D.new()
     var c=CollisionShape3D.new()
@@ -543,17 +734,13 @@ func finish(id,out):
     b.add_child(c)
     b.collision_layer=1|land().SHOT
     b.collision_mask=0
-    if k: b.set_meta("stuff",["","wood","stone"][k])
+    if k: b.set_meta("stuff",["","wood","stone","metal","dirt"][k])
     ctx.world.add_child(b)
     bodies.append(b)
-   solid[key]=[bodies,out[3]]
+   solid[key]=[bodies,out[5],out[6]]
   "mow":
-   var half=out.size()/24*12
    var root=Node3D.new()
-   for k in 2:
-    var part=out.slice(0,half) if k==0 else out.slice(half)
-    if part.is_empty(): continue
-    root.add_child(land().off(many(land().lib["tuft%d"%k][0].mesh,part,land().skin)))
+   for k in out: root.add_child(land().off(many(land().lib[k][0].mesh,out[k],land().skin)))
    ctx.world.add_child(root)
    turf[key]=root
   "pave":
@@ -567,7 +754,7 @@ func finish(id,out):
    tarmac[key]=n
   "plant":
    var root=Node3D.new()
-   for k in 2:
+   for k in 4:
     if not out[k].is_empty(): root.add_child(land().off(many(plain[k],out[k],plain_mat)))
    ctx.world.add_child(root)
    woods[key]=root
@@ -649,15 +836,15 @@ func toss_out(list,c,r):
    list.erase(k)
 
 func prepare():
- rock_tris=[]
- for i in 3: rock_tris.append(land().lib["rock%d"%i][0].tris)
+ rock_tris={}
+ for i in ROCKS: rock_tris[i]=land().lib[KINDS[i]][0].tris
  trunk_tris=PackedVector3Array()
  for i in 4:
   var a=Vector3(.11,-.15,0).rotated(Vector3.UP,i*TAU/4.)
   var b=Vector3(.11,-.15,0).rotated(Vector3.UP,(i+1)*TAU/4.)
   var up=Vector3.UP*3.2
   trunk_tris.append_array([a,b,b+up,a,b+up,a+up])
- plain=[plain_tree(false),plain_tree(true)]
+ plain=[plain_tree(false),plain_tree(true),plain_crown(),plain_giant()]
  plain_mat=ShaderMaterial.new()
  plain_mat.shader=Shader.new()
  plain_mat.shader.code="""shader_type spatial;
@@ -692,6 +879,24 @@ func plain_tree(round):
  # Faces were laid out to look outward.
  return land().faces(list.map(func(t): return [t[0],t[2],t[1],t[3]]))
 
+func plain_crown():
+ var list=[]
+ var tone=mean("oak0")
+ for i in 5:
+  var a=Vector3(sin(i*TAU/5.)*1.45,2.6,cos(i*TAU/5.)*1.45)
+  var b=Vector3(sin((i+1)*TAU/5.)*1.45,2.6,cos((i+1)*TAU/5.)*1.45)
+  list.append([a,b,Vector3(0,3.9,0),tone.lightened(.03*(i%2))])
+  list.append([b,a,Vector3(0,1.5,0),tone.darkened(.18)])
+ for i in 3: list.append([Vector3(sin(i*TAU/3.)*.15,0,cos(i*TAU/3.)*.15),Vector3(sin((i+1)*TAU/3.)*.15,0,cos((i+1)*TAU/3.)*.15),Vector3(0,2.2,0),Color("6b4b33")])
+ return land().faces(list.map(func(t): return [t[0],t[2],t[1],t[3]]))
+
+func plain_giant():
+ var list=[]
+ var tone=mean("giant0")
+ for k in [[0.,3.4,.2,Color("8a5136")],[1.7,3.4,.95,tone],[2.7,4.7,.66,tone.lightened(.05)]]:
+  for i in 5: list.append([Vector3(sin(i*TAU/5.)*k[2],k[0],cos(i*TAU/5.)*k[2]),Vector3(0,k[1],0),Vector3(sin((i+1)*TAU/5.)*k[2],k[0],cos((i+1)*TAU/5.)*k[2]),k[3].lightened(.03*(i%2))])
+ return land().faces(list)
+
 func mean(id):
  var mesh=land().lib[id][0].mesh
  var hue=mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
@@ -704,7 +909,8 @@ func mean(id):
  sum/=maxi(1,n)
  return Color(sum.x,sum.y,sum.z)
 
-func pads_at(p):
+func rings_at(p): return pads_at(p,2)
+func pads_at(p,which=1):
  var out=[]
  var k=Vector2i(floori(p.x/8.),floori(p.z/8.))
  var c=chunk_of(p)
@@ -714,7 +920,7 @@ func pads_at(p):
  for x in range(c.x-int(ex==0),c.x+int(ex==15)+1):
   for z in range(c.y-int(ez==0),c.y+int(ez==15)+1):
    var s=solid.get(Vector2i(x,z))
-   if s: out.append_array(s[1].get(k,[]))
+   if s: out.append_array(s[which].get(k,[]))
  return out
 
 # Trees as circles for the trucks.
@@ -723,7 +929,7 @@ func trunks(p,far):
  var seen={}
  for x in range(floori((p.x-far)/8.),floori((p.x+far)/8.)+1):
   for z in range(floori((p.y-far)/8.),floori((p.y+far)/8.)+1):
-   for q in pads_at(Vector3(x*8.+4.,0,z*8.+4.)):
+   for q in rings_at(Vector3(x*8.+4.,0,z*8.+4.)):
     if seen.has(q[0]) or q[0].distance_squared_to(p)>far*far: continue
     seen[q[0]]=true
     out.append([q[0],maxf(.18,q[1]*.8)])
@@ -796,7 +1002,7 @@ func tend():
 func rouse(s):
  for i in s[3]:
   var p=s[0]+Vector3.FORWARD.rotated(Vector3.UP,i*2.4)*(0. if s[2]==1 else 2.+i*1.1)
-  if soil(p)<WATER-.4: p=s[0]
+  if soil(p)<water_level(p)-.4: p=s[0]
   var e=land().add([s[1],p.x,p.z])
   e.site=s
   s[4].append(e)
@@ -826,10 +1032,11 @@ func left(): return land().actors.filter(func(e): return not e.dead and not e.pe
 func float_up(dt):
  for e in land().actors:
   if not e.dead or not land().haul.carcass(e): continue
-  if soil(land().haul.middle(e))>WATER-.5: continue
+  var top=water_level(land().haul.middle(e))
+  if soil(land().haul.middle(e))>top-.5: continue
   for p in e.parts.values():
-   if p.has("body") and is_instance_valid(p.body) and not p.body.freeze and p.body.global_position.y<WATER-.1:
-    p.body.linear_velocity=p.body.linear_velocity*exp(-dt*2.)+Vector3.UP*dt*(13.+5.*minf(1.,WATER-p.body.global_position.y))
+   if p.has("body") and is_instance_valid(p.body) and not p.body.freeze and p.body.global_position.y<top-.1:
+    p.body.linear_velocity=p.body.linear_velocity*exp(-dt*2.)+Vector3.UP*dt*(13.+5.*minf(1.,top-p.body.global_position.y))
 
 func died(): return false
 
@@ -1049,42 +1256,183 @@ func farms():
    put("wfence",go.call(-21+i*2.75,38),yaw,Vector2(1.37,.08),1.,1.,350.)
   for i in 12: put("wfence",go.call(-22.4,-1.+i*2.75+5.),yaw+PI*.5,Vector2(1.37,.08),1.,1.,350.)
 
-func townsfolk():
- var c=sites.town[0]
- var row=info.roads.main
- # Houses stand along the main road through the middle, facing it.
- var line=[]
- for q in row:
-  var p=Vector3(q[0]-OFF.x,0,q[1]-OFF.y)
-  if Vector2(p.x-c.x,p.z-c.z).length()<135.: line.append(p)
- var ids=["shop0","flat1","shop2","shop5","flat0","shop1","shop3","flat2","shop4","shop2","shop0","shop5"]
- var half={"shop0":4.66,"shop1":5.16,"shop2":4.4,"shop3":5.66,"shop4":4.66,"shop5":4.4,"flat0":5.16,"flat1":4.9,"flat2":6.16}
- var n=0
- var gone_by=6.
- for i in line.size()-1:
-  var a=line[i]
-  var b=line[i+1]
-  var way=(b-a).normalized()
-  gone_by-=a.distance_to(b)
-  if gone_by>0. or n>=ids.size()*2: continue
-  for side in [-1.,1.]:
-   var id=ids[(n*5)%ids.size()]
-   var out=way.cross(Vector3.UP)*side
-   var p=b+out*12.4
-   n+=1
-   # An empty lot now and then: it is an abandoned town.
-   if n%5==0:
-    put("dumpster",p,atan2(out.x,out.z),Vector2(1.,.6),1.3,1.1,300.)
-    put("bricks",p+way*4.,n,null,0.,1.3,250.)
-    continue
-   if off_road(p,half[id])==null or off_road(p,half[id]).distance_to(p)>4.: continue
-   if line.any(func(q): return Vector2(q.x-p.x,q.z-p.z).length()<8.9): continue
-   put(id,p,atan2(-out.x,-out.z),Vector2(half[id],4.8),12.,1.,3000.)
-   if n%3==0: put("car%d"%(n%5),b+out*5.6+way*3.,atan2(way.x,way.z)+.06*(n%7),Vector2(1.,2.1),1.4,1.,500.)
-   if n%2: put("streetlamp",b+out*5.1-way*7.,atan2(-out.x,-out.z),Vector2(.15,.15),4.8,1.,600.)
-   if n%4==0: put("mailbox",b+out*5.4-way*2.,atan2(-out.x,-out.z),Vector2(.25,.2),1.3,1.,200.)
-   if n%4==1: put("hydrant",b+out*5.3+way*7.,0.,Vector2(.2,.2),.8,1.,200.)
-  gone_by=14.5
+# The dam: a curved wall across the head of the canyon, with the lake behind it.
+var falls_mat
+func dam():
+ var t=info.tarn
+ tarn=[Vector3(t[0]-OFF.x,0,t[1]-OFF.y),t[4]-LEVEL]
+ var n=MeshInstance3D.new()
+ var list=[]
+ for i in 40: list.append([Vector3.ZERO,Vector3(sin(i*TAU/40.)*354.,0,cos(i*TAU/40.)*265.),Vector3(sin((i+1)*TAU/40.)*354.,0,cos((i+1)*TAU/40.)*265.),Color.WHITE])
+ n.mesh=land().faces(list)
+ n.material_override=lake.material_override.duplicate()
+ n.material_override.set_shader_parameter("level",tarn[1])
+ n.set_meta("id","skyline")
+ ctx.world.add_child(land().off(n))
+ n.position=tarn[0]+Vector3.UP*tarn[1]
+ falls_mat=ShaderMaterial.new()
+ falls_mat.shader=Shader.new()
+ falls_mat.shader.code="""shader_type spatial;
+render_mode cull_disabled,shadows_disabled;
+varying vec3 at;
+void vertex(){at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void fragment(){
+ float side=UV.x;float run=at.y*.16+TIME*1.9;
+ float a=fract(sin(floor(side*9.)*17.3)*437.5);
+ float b=step(.45,fract(run*(.7+.5*a)+a*7.));
+ ALBEDO=mix(vec3(.45,.66,.72),vec3(.92,.97,1.),b*.8+.1);ROUGHNESS=.3;EMISSION=ALBEDO*.06;
+ ALPHA=.9*smoothstep(0.,.08,side)*smoothstep(1.,.92,side);
+}"""
+ # Down the canyon from the lake until the ground drops away.
+ var creek=info.creek
+ var head=Vector3(creek[0][0]-OFF.x,0,creek[0][1]-OFF.y)
+ var out=((head-tarn[0])*Vector3(1,0,1)).normalized()
+ var at=tarn[0]+out*260.
+ for i in 120:
+  if soil(at)<tarn[1]-14.: break
+  at+=out*4.
+ var top=tarn[1]+2.6
+ var across=out.cross(Vector3.UP)
+ var ends=[0.,0.]
+ for s in 2:
+  for i in 60:
+   ends[s]=i*4.
+   if soil(at+across*(i*4.)*(1. if s else -1.)+out*8.)>top-1.: break
+ var spots=[]
+ var many_=14
+ for i in many_+1:
+  var u=lerpf(-ends[0]-6.,ends[1]+6.,float(i)/many_)
+  var w=u/maxf(1.,maxf(ends[0],ends[1])+6.)
+  spots.append(at+across*u-out*(1.-w*w)*-14.)
+ var wall=[]
+ for i in many_:
+  var a=spots[i]
+  var b=spots[i+1]
+  var low=minf(soil(a+out*6.),soil(b+out*6.))-6.
+  var d=(b-a).normalized()
+  var side=d.cross(Vector3.UP)
+  if side.dot(out)<0.: side=-side
+  var c=Color("b3b0a6").darkened(.05*(i%2))
+  for k in 5:
+   var h0=lerpf(low,top,k/5.)
+   var h1=lerpf(low,top,(k+1)/5.)
+   var f0=side*(3.+9.*pow(1.-k/5.,1.6))
+   var f1=side*(3.+9.*pow(1.-(k+1)/5.,1.6))
+   var q=[Vector3(a.x,h0,a.z)+f0,Vector3(b.x,h0,b.z)+f0,Vector3(b.x,h1,b.z)+f1,Vector3(a.x,h1,a.z)+f1]
+   wall.append([q[0],q[1],q[2],c.darkened(.03*k)])
+   wall.append([q[0],q[2],q[3],c.darkened(.03*k)])
+  var t0=Vector3(a.x,top,a.z)
+  var t1=Vector3(b.x,top,b.z)
+  wall.append([t0+side*3.,t1+side*3.,t1-side*3.,Color("8f8d86")])
+  wall.append([t0+side*3.,t1-side*3.,t0-side*3.,Color("8f8d86")])
+  wall.append([t0-side*3.,t1-side*3.,t1-side*3.+Vector3.DOWN*30.,c])
+  wall.append([t0-side*3.,t1-side*3.+Vector3.DOWN*30.,t0-side*3.+Vector3.DOWN*30.,c])
+  for s in [-2.8,2.8]: plank((t0+t1)*.5+side*s+Vector3.UP*.5,Vector3(.3,1.,a.distance_to(b)+.2),Color("9c9a92"),Basis.looking_at(d))
+  var m=(a+b)*.5
+  spans.append([Transform3D(Basis(Vector3.UP,atan2(d.x,d.z)),Vector3(m.x,0,m.z)).affine_inverse(),3.,a.distance_to(b)*.5+.3,top,top])
+  land().block(Vector3(m.x,(low+top)*.5,m.z),Vector3(6.,top-low,a.distance_to(b)),atan2(d.x,d.z),1|land().SHOT)
+ var n2=MeshInstance3D.new()
+ n2.mesh=land().faces(wall)
+ n2.material_override=land().skin
+ ctx.world.add_child(land().lights.fixed_part(n2))
+ # It spills where the wall is tallest.
+ var mid=spots[0]
+ for q in spots: if soil(q+out*16.)<soil(mid+out*16.): mid=q
+ for u in [-7.,0.,7.]: waterfall(mid+across*u+out*15.,out,4.6,top-3.,11.)
+ # Two more pour over the canyon rim further down.
+ var poured=0
+ for i in range(8,creek.size()-4):
+  if poured>=3: break
+  var p=Vector3(creek[i][0]-OFF.x,0,creek[i][1]-OFF.y)
+  var d=Vector3(creek[i+1][0]-creek[i-1][0],0,creek[i+1][1]-creek[i-1][1]).normalized().cross(Vector3.UP)
+  for s in [-1.,1.]:
+   var foot=null
+   for k in range(2,22):
+    var q=p+d*s*k*4.
+    if soil(q)>WATER+3. and foot==null: foot=q
+    if foot!=null and soil(q)>soil(foot)+34. and q.distance_to(foot)<26.:
+     waterfall(foot-d*s*2.,-d*s,5.,soil(q)+.5,q.distance_to(foot)+5.,true)
+     poured+=1
+     foot=null
+     break
+   if poured and i%1==0 and foot==null: break
+  if poured: poured=poured
+
+# A sheet of water from a lip down to the pool under it.
+func waterfall(foot,out,wide,top,lean,hug=false):
+ var a=out.cross(Vector3.UP)*wide
+ var low=minf(soil(foot+out*6.),soil(foot))-1.
+ var v=PackedVector3Array()
+ var uv=PackedVector2Array()
+ var t=PackedInt32Array()
+ var n_=18 if hug else 7
+ for k in n_:
+  var u=k/float(n_-1)
+  var c=foot-out*lean*(1.-sqrt(u))+out*1.5
+  c.y=maxf(lerpf(top,low,u*u*.35+u*.65),soil(c)+.3)
+  if hug:
+   c=foot-out*lean*(1.-u)
+   c.y=maxf(maxf(soil(c+a*.5),soil(c-a*.5)),soil(c))+.35
+  for s in [-1.,1.]:
+   v.append(c+a*s*.5)
+   uv.append(Vector2(s*.5+.5,u))
+  if k: t.append_array([k*2-2,k*2-1,k*2+1,k*2-2,k*2+1,k*2])
+ var arr=[]
+ arr.resize(Mesh.ARRAY_MAX)
+ arr[Mesh.ARRAY_VERTEX]=v
+ arr[Mesh.ARRAY_TEX_UV]=uv
+ arr[Mesh.ARRAY_INDEX]=t
+ var n=MeshInstance3D.new()
+ n.mesh=ArrayMesh.new()
+ n.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+ n.material_override=falls_mat
+ n.set_meta("id","skyline")
+ ctx.world.add_child(land().off(n))
+ water.append([Vector3(foot.x,low,foot.z),.1,low])
+
+# Power lines and the dead chair lift: thin wires that hang a little.
+var rotors=[]
+func wires():
+ var list=[]
+ var rope=func(a,b,sag,wide):
+  for k in 6:
+   var p=a.lerp(b,k/6.)+Vector3.DOWN*sag*4.*(k/6.)*(1.-k/6.)
+   var q=a.lerp(b,(k+1)/6.)+Vector3.DOWN*sag*4.*((k+1)/6.)*(1.-(k+1)/6.)
+   var s=Vector3.UP*wide
+   list.append([p-s,q-s,q+s,Color("2b2f33")])
+   list.append([p-s,q+s,p+s,Color("2b2f33")])
+   s=(q-p).normalized().cross(Vector3.UP)*wide
+   list.append([p-s,q-s,q+s,Color("2b2f33")])
+   list.append([p-s,q+s,p+s,Color("2b2f33")])
+ var was=null
+ for w in info.wires:
+  if int(w[4]): was=null
+  if was!=null:
+   for arm in [[7.,17.7],[-7.,17.7],[5.,22.2],[-5.,22.2]]:
+    var ends=[]
+    for q in [was,w]: ends.append(Vector3(q[0]-OFF.x,q[1]-LEVEL+arm[1],q[2]-OFF.y)+Vector3(cos(q[3]),0,-sin(q[3]))*arm[0])
+    rope.call(ends[0],ends[1],5.,.05)
+  was=w
+ for i in info.lift.size()-1:
+  var a=info.lift[i]
+  var b=info.lift[i+1]
+  var p=Vector3(a[0]-OFF.x,a[1]-LEVEL,a[2]-OFF.y)
+  var q=Vector3(b[0]-OFF.x,b[1]-LEVEL,b[2]-OFF.y)
+  var s=((q-p)*Vector3(1,0,1)).normalized().cross(Vector3.UP)*2.8
+  for d in [-1.,1.]: rope.call(p+s*d,q+s*d,.7,.04)
+ var n=MeshInstance3D.new()
+ n.mesh=land().faces(list)
+ n.material_override=land().skin
+ n.set_meta("id","skyline")
+ ctx.world.add_child(land().off(n))
+ rotors=[]
+ for q in info.rotors:
+  var b=MeshInstance3D.new()
+  b.mesh=land().lib.rotor[0].mesh
+  b.material_override=land().skin
+  ctx.world.add_child(b)
+  b.position=Vector3(q[0]-OFF.x,q[1]-LEVEL,q[2]-OFF.y)
+  rotors.append(b)
 
 # A fuel stop: a flat roof on posts, two pumps, a small shop.
 func gas():
@@ -1225,16 +1573,22 @@ func bridges():
   var half=b[5]+.7
   var long=Vector2(a.x-c.x,a.z-c.z).length()
   var t=Basis(Vector3.UP,atan2(way.x,way.z))
-  spans.append([Transform3D(t,Vector3((a.x+c.x)*.5,0,(a.z+c.z)*.5)).affine_inverse(),half,long*.5,a.y+.12,c.y+.12])
+  spans.append([Transform3D(t,Vector3((a.x+c.x)*.5,0,(a.z+c.z)*.5)).affine_inverse(),half,long*.5,a.y+.03,c.y+.03])
   var n=int(long/.9)
   for i in n:
-   var p=a.lerp(c,(i+.5)/n)+Vector3.UP*.05
+   var p=a.lerp(c,(i+.5)/n)+Vector3.DOWN*.05
    plank(p,Vector3(half*2.,.16,.84),Color("8a6844").lightened(.05*fmod(i*.37,1.)),t)
   for d in [-1.,1.]:
    var side=t*Vector3(d*(half-.12),0,0)
    for i in int(long/3.)+1:
     var p=a.lerp(c,i*3./long)+side
-    plank(p+Vector3.DOWN*.9,Vector3(.24,4.,.24),Color("5f452d"),t)
+    var deep=clampf(p.y-soil(p)+1.,3.,95.)
+    var thick=.24 if deep<9. else .6
+    # High up, only every fourth pair goes all the way down.
+    if deep>9. and i%4: deep=1.6
+    plank(p+Vector3.UP*(1.1-deep*.5),Vector3(thick,deep,thick),Color("5f452d"),t)
+    if deep>9. and d>0.:
+     for h in range(1,int(deep/7.)): plank(p-side+Vector3.DOWN*h*7.,Vector3(half*2.,.3,.3),Color("5f452d"),t)
    plank((a+c)*.5+side+Vector3.UP*1.05,Vector3(.14,.16,a.distance_to(c)),Color("75543a"),Basis.looking_at(c-a))
    var w=(a+c)*.5+side
    var xf=Transform3D(t,Vector3(w.x,0,w.z))
@@ -1252,11 +1606,13 @@ func build():
  sort_roads()
  home_build()
  zone()
+ dam()
+ set_scene()
+ wires()
  bridges()
  towers()
  cabins()
  farms()
- townsfolk()
  gas()
  mine()
  lakeside()
@@ -1289,6 +1645,7 @@ func tick(dt):
   chunk_time=.05
   stream()
  pass_time(dt)
+ for i in rotors.size(): rotors[i].rotation.z=ctx.elapsed*(.5+.06*(i%3))+i
  float_up(dt)
  if indoors(ctx.origin):
   ctx.rockets=maxi(ctx.rockets,2)
@@ -1368,7 +1725,7 @@ func travel(at):
  if back: p=back[0]
  if T.me:
   if T.me.air or T.me.over: return
-  if soil(p)<WATER-.6 and on_bridge(p)==-INF or steepness(p).length()>.5:
+  if soil(p)<water_level(p)-.6 and on_bridge(p)==-INF or steepness(p).length()>.5:
    ctx.say("THE TRUCK CAN'T STAND THERE",1.6)
    return
  if land().haul.hold: land().haul.let_go()
@@ -1377,7 +1734,7 @@ func travel(at):
  ctx.vertical=0.
  stream(true)
  p=land().slide(p,1.9 if T.me else .5)
- p.y=maxf(height(p),WATER-SWIM)
+ p.y=maxf(height(p),water_level(p)-SWIM)
  ctx.origin=p
  if T.me:
   var t=T.me
