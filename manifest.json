@@ -1,6 +1,6 @@
 {
 "build": 41,
-"at": "845bdceb6c0973454642f559fcea37c6e252bed1",
+"at": "fc0e8288f40a5013a17aa83ba9876e85553e6052",
 "note": "The update button is here",
 "files": {
 "Classic.tscn": [
@@ -428,8 +428,8 @@
 25898
 ],
 "updater.gd": [
-"585e04e99951480a6d435653f9b0904ec2fb290615463ccb2bec74639f2e2858",
-5444
+"f06f71c1266aa5834e1d8abc71ade5a285fc39340fac646a5dc0b39f0392f7fd",
+5474
 ]
 },
 "gone": []
