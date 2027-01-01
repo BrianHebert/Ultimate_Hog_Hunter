@@ -60,7 +60,7 @@ void sky(){
    vec2 p=vec2(dot(EYEDIR,a),dot(EYEDIR,b))/mix(mix(.030,.042,low),.047,m);
    float inside=(1.-smoothstep(.94,1.,length(p)))*step(0.,dot(EYEDIR,L))*smoothstep(-.03,.005,EYEDIR.y);
    float pit=max(max(1.-smoothstep(.2,.24,length(p-vec2(.3,.25))),1.-smoothstep(.13,.17,length(p-vec2(-.35,-.1)))),1.-smoothstep(.1,.14,length(p-vec2(.1,-.45))));
-   vec3 face=k==0?mix(vec3(11.,9.6,7.4),vec3(7.,3.0,1.1),low):vec3(1.9,2.1,2.5)*(1.-.24*pit);
+   vec3 face=k==0?mix(vec3(11.,9.6,7.4),vec3(7.,3.0,1.1),low):vec3(.40,.43,.48)*(1.-.34*pit)*(.80+.28*soft(p*3.1+7.));
    c=mix(c,face,inside*(k==0?disc:stars));
   }
  }
@@ -545,7 +545,7 @@ void fragment(){
 # zenith, horizon, glow, sun colour, sun strength, light from the sky, air, how thick
 # it is, beams in it, their colour, high clouds, cloud light, cloud shade.
 const AIR=[
- [-15.,"040611","0b1426","1a2740","8fb0ff",0.,.125,"080d18",.0036,.0060,"a8c0f0","121a2c","1d2740","080c18"],
+ [-15.,"040611","0b1426","121c30","8fb0ff",0.,.125,"080d18",.0036,.0060,"8796b4","090d16","141a2a","070a12"],
  [-8.,"0a1230","2a3050","4a3a52","8fb0ff",0.,.17,"1a2036",.0030,.0060,"9ab0e0","2a3050","35406a","141a30"],
  [-3.,"16264e","b0667a","e0684a","ff7a3a",.0,.50,"4e4a68",.0020,.0050,"e0a0a0","c87a80","b87a86","3a3a5c"],
  [0.5,"24467c","f29866","ff7a34","ff7c3a",1.9,.85,"9a7c86",.0016,.0042,"ffb080","ff9a70","ffa882","6a5a7c"],
@@ -649,7 +649,7 @@ func paint():
  put(ctx.sun,"light_energy",strength*lerpf(1.,mix("tube_sun",t)*lerpf(1.,.55,t),tubes))
  put(ctx.sun,"light_angular_distance",.45 if moon else .55)
  put(ctx.sun,"light_indirect_energy",1.)
- put(ctx.sun,"light_volumetric_fog_energy",(NIGHT.shafts if moon else lerpf(.8,.75,low))*lerpf(.12,1.,clear))
+ put(ctx.sun,"light_volumetric_fog_energy",(NIGHT.shafts*.12 if moon else lerpf(.8,.75,low))*lerpf(.12,1.,clear))
  put(ctx.sun,"shadow_opacity",.95 if moon else 1.)
  var sky=e.sky.sky_material
  var hor=air(el,2)
@@ -684,6 +684,7 @@ func paint():
  var thick=land().map.clear_air()
  var mist=(1.7 if morning else 1.)*lerpf(1.,1.3,low)
  put(e,"fog_light_color",air(el,7).lerp(hor,.12))
+ put(e,"fog_sun_scatter",0. if moon else .07)
  put(e,"fog_density",air(el,8)*thick*mist)
  put(e,"fog_aerial_perspective",lerpf(.62,.5,t))
  put(e,"volumetric_fog_density",air(el,9)*mist*(1. if land().map.home else 1.25))
