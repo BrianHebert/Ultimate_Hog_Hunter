@@ -1,7 +1,7 @@
 {
-"build": 45,
-"at": "0b19644c28cc19f3d2f29894105c3e2305c883c9",
-"note": "Click the map to travel",
+"build": 46,
+"at": "8a6f63987018fb231728909daf3d73f927c9f0b4",
+"note": "The update button works again",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -80,7 +80,7 @@
 10396
 ],
 "build.txt": [
-"811786ad1ae74adfdd20dd0372abaaebc6246e343aebd01da0bfc4c02bf0106c",
+"25fc0e7096fc653718202dc30b0c580b8ab87eac11a700cba03a7c021bc35b0c",
 2
 ],
 "craft.gd": [
@@ -436,8 +436,8 @@
 25898
 ],
 "updater.gd": [
-"f06f71c1266aa5834e1d8abc71ade5a285fc39340fac646a5dc0b39f0392f7fd",
-5474
+"d4cc43e643caca405d0021203820fb03ea5dfe3c069224190d117bc660d1e53b",
+5478
 ]
 },
 "gone": []
