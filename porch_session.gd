@@ -125,7 +125,7 @@ func tick(dt):
  if sheet!="" and (g.lowland.puppet!=null or g.lowland.down>0.): shut()
  station="" if sheet!="" or intro>0. or g.lowland.looks.open else lodge().station()
  aimed=lodge().wall_pick() if sheet=="" and intro<=0. and not g.lowland.looks.open else (aimed if sheet!="" else -1)
- if station!="" and aimed>=0 and sheet=="": station="GUN WALL"
+ if aimed>=0 and sheet=="" and not lodge().hands_full(): station="GUN WALL"
  if sheet=="FIELD GUIDE":
   var L=lodge()
   L.show_statue(g.guide_type)
@@ -202,6 +202,9 @@ func input(e):
    KEY_F:
     if station=="": return false
     if station=="GUN WALL": reach_for(aimed)
+    elif station.begins_with("SKIP TO"):
+     g.sound.own("ui_switch",-2.)
+     net.wire.ask("skip_time",[])
     else:
      if station=="GUN BENCH": g.selected=g.data.gun
      open(station)

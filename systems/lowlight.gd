@@ -148,7 +148,7 @@ func start():
  for k in fixed: ctx.env.set(k,fixed[k])
  lens()
  for i in 7: ctx.env.set("glow_levels/%d"%(i+1),[0.,.35,.8,1.,.9,.7,.4][i])
- var sun={"shadow_enabled":true,"visible":true,"shadow_blur":1.1,"shadow_bias":.035,"shadow_normal_bias":1.2,"directional_shadow_blend_splits":true,"directional_shadow_fade_start":.86,"light_specular":.55,"sky_mode":DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY}
+ var sun={"shadow_enabled":true,"visible":true,"shadow_blur":1.7,"shadow_bias":.035,"shadow_normal_bias":1.2,"directional_shadow_blend_splits":true,"directional_shadow_fade_start":.86,"light_specular":.55,"sky_mode":DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY}
  for k in sun: ctx.sun.set(k,sun[k])
  # Stand-in for light thrown up off the ground when real bounce light is off.
  bounce=DirectionalLight3D.new()
@@ -464,7 +464,7 @@ func quality(s):
  e.sdfgi_enabled=false
  e.volumetric_fog_enabled=q.volume>0
  ctx.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q.splits==4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
- ctx.sun.directional_shadow_max_distance=q.far*(1.75 if land().map and land().map.home else 1.)
+ ctx.sun.directional_shadow_max_distance=q.far*(1.4 if land().map and land().map.home else 1.)
  ctx.sun.directional_shadow_split_1=.05 if q.splits==4 else .16
  ctx.sun.directional_shadow_split_2=.15
  ctx.sun.directional_shadow_split_3=.46
@@ -582,6 +582,7 @@ var el=40.
 var toward=Vector3.UP
 var eyes=1.
 var clear=1.
+var seen=Vector3.FORWARD
 # How much of the sun clears the hills from where you stand.
 func open_to(way):
  var M=land().map
@@ -635,7 +636,14 @@ func paint():
  var low=1.-smoothstep(4.,24.,absf(el+1.))
  var height=smoothstep(-1.,6.,el)
  toward=m if moon else Vector3(s.x,maxf(s.y,.022),s.z).normalized()
- ctx.sun.global_basis=Basis.looking_at(-toward,Vector3.UP)
+ # Shadows crawl along their edges when the sun turns a hair every frame. So it
+ # stands still and catches up in small steps, best while you are looking around.
+ var look=ctx.cam.global_basis.z
+ var turning=look.angle_to(seen)/maxf(ctx.get_process_delta_time(),.001)
+ seen=look
+ var behind=rad_to_deg(toward.angle_to(ctx.sun.global_basis.z))
+ if behind>1.2 or (behind>.3 and turning>1.2):
+  ctx.sun.global_basis=Basis.looking_at(-toward,Vector3.UP)
  var strength=NIGHT.energy*1.9*smoothstep(-3.5,-9.,el) if moon else air(el,5)*smoothstep(-1.2,1.,el)
  put(ctx.sun,"light_color",NIGHT.color if moon else air(el,4))
  put(ctx.sun,"light_energy",strength*lerpf(1.,mix("tube_sun",t)*lerpf(1.,.55,t),tubes))

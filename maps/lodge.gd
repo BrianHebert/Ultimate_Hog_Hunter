@@ -217,11 +217,14 @@ func hang_guns():
    for m in g.root.find_children("*","MeshInstance3D",true,false): m.material_override=dark_steel
   wall_guns.append(g.root)
 
+# Nothing in the hands that stops you from using the place.
+func hands_full(): return false
+
 func wall_pick():
  # Which gun is under the crosshair.
  var from=ctx.cam.global_position
  var dir=-ctx.cam.global_basis.z
- if dir.z>-.2 or from.z>-1.7 or from.z<-5.4: return -1
+ if dir.z>-.2 or from.z>-1.7 or from.z<-5.4 or absf(from.x)>8.7 or absf(from.y-2.)>2.: return -1
  var hit=from+dir*((-5.5-from.z)/dir.z)
  var best=-1
  for i in 9:

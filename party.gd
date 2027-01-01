@@ -338,8 +338,11 @@ func register_player(code:String,p:Array):
  come_home.rpc_id(id,"",0,round_id,players,g.level_id,g.armored,true)
  g.say("A FRIEND IS JOINING",2.5)
 
+# Clothes can change at home and out on a job, only not while a map loads.
+func sharing(): return at_home() or (active and not loading)
+
 func publish():
- if not hosting or not at_home(): return
+ if not hosting or not sharing(): return
  for id in players:
   if id!=1 and id in multiplayer.get_peers() and (internet or peer.get_peer(id).get_state()==ENetPacketPeer.STATE_CONNECTED): roster.rpc_id(id,players,g.level_id,g.armored)
 
@@ -359,7 +362,7 @@ func ready_up(flag):
 @rpc("any_peer","call_remote","reliable")
 func set_ready(flag:bool,p:Array):
  var id=multiplayer.get_remote_sender_id()
- if not hosting or not at_home() or not players.has(id) or not valid(p): return
+ if not hosting or not sharing() or not players.has(id) or not valid(p): return
  players[id]=[flag,p]
  publish()
 
@@ -368,7 +371,7 @@ func can_launch(): return hosting and at_home() and pending.is_empty()
 # Clothes and guns changed in the lodge reach the others before the hunt.
 func keep_up(dt):
  profile_in-=dt
- if profile_in>0. or not at_home() or not players.has(local_id): return
+ if profile_in>0. or not sharing() or not players.has(local_id): return
  profile_in=1.
  var p=profile()
  if p==players[local_id][1]: return

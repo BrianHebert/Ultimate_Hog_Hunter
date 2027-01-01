@@ -112,7 +112,13 @@ varying float sunny;
 uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
 float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
-void vertex(){side=(MODELVIEW_MATRIX*vec4(NORMAL,0.)).xyz;spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;sunny=behind(spot);}
+void vertex(){side=(MODELVIEW_MATRIX*vec4(NORMAL,0.)).xyz;spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;sunny=behind(spot);
+ // Thin things have a front and a back in the very same place. The one that looks
+ // away from you goes a hair further off, or the two would flicker through each other.
+ vec3 eye=(MODELVIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+ POSITION=PROJECTION_MATRIX*vec4(eye,1.);
+ if(abs(PROJECTION_MATRIX[3][3])<.5&&dot(side,eye)>0.)POSITION.z*=.99997;
+}
 // Big soft cloud shadows sliding over the whole valley.
 float cloud(vec2 p){
  p=p*.021+TIME*vec2(.012,.007);

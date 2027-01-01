@@ -285,11 +285,13 @@ func dressed_as(id,what,lost=0):
 func build_mate(id,m):
  m.figure=dressed_as(id,func(): return L().looks.build(g.world))
  m.figure.kind="mate"
+ m.worn=party.players[id][1].slice(3).duplicate(true)
  m.figure.person=true
  m.figure.peer=id
  m.figure.dead=false
  m.figure.marks=0
  m.lost=0
+ if is_instance_valid(m.get("tag")): m.tag.queue_free()
  var tag=Label3D.new()
  tag.text=title(id)
  tag.font_size=44
@@ -317,6 +319,11 @@ func show_mates(dt):
   var m=mates[id]
   if m.now==null: continue
   if m.figure==null or not is_instance_valid(m.figure.root): build_mate(id,m)
+  # Somebody changed clothes: the body we already have gets the new ones.
+  var wears=party.players[id][1].slice(3)
+  if m.worn!=wears:
+   m.worn=wears.duplicate(true)
+   dressed_as(id,func(): L().looks.dress(m.figure),m.lost)
   var u=clampf((clock-m.at)/m.span,0.,1.25)
   var a=m.was if m.was else m.now
   var b=m.now
@@ -659,6 +666,8 @@ func do_run_over(from,nid,damage,way,fast):
 
 func do_map(from,what,a): L().map.asked(from,what,a)
 
+func do_skip_time(_from):
+ if L().map.home: L().map.skip_time()
 func do_noise(_from,p,radius): L().startle(minf(radius,90.),p)
 
 func pay(amount,text=""):

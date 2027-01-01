@@ -2016,6 +2016,7 @@ func build():
  settle_herds()
  sort_roads()
  home_build()
+ night_button()
  zone()
  dam()
  set_scene()
@@ -2041,11 +2042,26 @@ func begin():
 
 # ---------------------------------------------------------------- every frame
 
-func stations(): return STATIONS.slice(0,4)+[["TRUCKS",Vector3(25.9,0,9.),1.9]]
+func stations(): return STATIONS.slice(0,4)+[["TRUCKS",Vector3(25.9,0,9.),1.9],["SKIP TO NIGHT" if sky()<.5 else "SKIP TO MORNING",Vector3(2.6,.5,5.5),2.1]]
+
+# For testing, until he has no more use for it: a button next to the front door that
+# jumps to full night, or from the night to seven in the morning.
+func skip_time():
+ clock=60. if sky()>=.5 else DAY+DUSK+60.
+ ctx.say("NIGHT" if clock>DAY else "MORNING",2.)
+
+func night_button():
+ var at=Vector3(2.6,FLOOR+1.35,5.74)
+ plank(at,Vector3(.46,.6,.06),Color("2b2f36"))
+ plank(at+Vector3(0,-.08,-.05),Vector3(.2,.2,.07),Color("c8402f"))
+ words("NIGHT\nDAY",at+Vector3(0,.17,-.035),Vector3(0,PI,0),.0011,Color("f4efdf"))
+
+func hands_full():
+ var T=land().trucks
+ return bool(T.me or T.carried or land().haul.hold or land().limbs.carry or land().puppet or land().down>0. or wire().helping>0. or Vector2(ctx.origin.x,ctx.origin.z).length()>40.)
 
 func station():
- var T=land().trucks
- if T.me or T.carried or land().haul.hold or land().limbs.carry or land().puppet or land().down>0. or wire().helping>0. or Vector2(ctx.origin.x,ctx.origin.z).length()>40.: return ""
+ if hands_full(): return ""
  return super()
 
 func tick(dt):
