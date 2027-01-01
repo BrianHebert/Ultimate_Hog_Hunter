@@ -64,7 +64,7 @@ func press(k):
  if k==KEY_J and land().map.switchable:
   flip()
   return true
- if k!=KEY_E: return false
+ if k!=KEY_F: return false
  var i=aimed()
  if i<0: return false
  var pad=PADS[i]
@@ -113,4 +113,4 @@ func hud():
  if what==5: text="PUT EVERYTHING BACK"
  elif what<5: text=("PUT BACK " if land().limbs.gone(what) else "REMOVE ")+NAMES[what]
  ctx.rect(465,606,350,38,ctx.INK)
- ctx.center(631,"E   "+text,16,ctx.GOLD)
+ ctx.center(631,"F   "+text,16,ctx.GOLD)

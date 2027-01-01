@@ -1879,6 +1879,7 @@ func pressed(k):
  if (k==KEY_O and puppet==null and not trucks.riding() or (k==KEY_ESCAPE and looks.open)) and down<=0.: looks.toggle()
  if looks.open or (puppet and k!=KEY_T): return
  if k==KEY_N and arms.loading<=0. and trucks.feeding<=0.: ctx.appearance.flip_visor()
+ # F does things. E leans, unless something here wants it for itself.
  if k==KEY_E: e_taken=true
  if limbs.press(k): return
  if haul.press(k): return
@@ -1893,9 +1894,9 @@ func pressed(k):
   if pinned==null: prone=false
   return
  if down<=0. and (map.press(k) or board.press(k)): return
- if k==KEY_E: e_taken=map.helping or not trucks.action().is_empty()
+ if k==KEY_E: e_taken=false
  if ctx.data.get("lean_toggle",false) and can_lean():
-  if k==KEY_E and not e_taken: peek_to=0. if peek_to>0. else 1.
+  if k==KEY_E: peek_to=0. if peek_to>0. else 1.
   elif k==KEY_Q and not trucks.carried: peek_to=0. if peek_to<0. else -1.
  if down<=0. and kit.press(k): return
  if down<=0.: trucks.press(k)
@@ -1917,7 +1918,7 @@ func pressed(k):
 const LEAN=.4             # metres the head goes to the side
 
 func can_lean():
- return not map.hub and limbs.carry==null and down<=0. and puppet==null and limbs.legs()==2 and not prone and not trucks.riding() and trucks.carried==null and map.climbing<=0. and not kit.crouched()>0.
+ return not map.hub and limbs.carry==null and haul.hold==null and wire().helping<=0. and down<=0. and puppet==null and limbs.legs()==2 and not prone and not trucks.riding() and trucks.carried==null and map.climbing<=0. and not kit.crouched()>0.
 
 # Where the head is, sideways from the feet.
 func peek_off(): return Vector3(cos(ctx.yaw),0,-sin(ctx.yaw))*LEAN*peek
@@ -1926,7 +1927,7 @@ func lean(dt):
  if not ctx.key(KEY_E): e_taken=false
  if not can_lean() or (ctx.key(KEY_SHIFT) and ctx.speed.length()>4.5): peek_to=0.
  elif not ctx.data.get("lean_toggle",false):
-  peek_to=float(ctx.key(KEY_E) and not e_taken and not map.helping)-float(ctx.key(KEY_Q))
+  peek_to=float(ctx.key(KEY_E) and not e_taken)-float(ctx.key(KEY_Q))
  var goal=peek_to
  if goal!=0.:
   # Never put the head into a wall.

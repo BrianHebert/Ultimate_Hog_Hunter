@@ -121,14 +121,14 @@ func hud():
  if i<0: return
  ctx.farm_run.rack_prompt(i)
  var site=SITES[i]
- var prompt="E   BUY   %s   /   %d PT"%[ctx.guns[site[4]][0],site[5]]
+ var prompt="F   BUY   %s   /   %d PT"%[ctx.guns[site[4]][0],site[5]]
  if site[4] in ctx.run_guns:
   var loot=ctx.farm_run.loot
   var rank=loot.rank(ctx.party.local_id,site[4])
   prompt="SWITCH TO "+site[6]+" TO TUNE"
   if rank>=loot.COST.size(): prompt=site[6]+"   /   MAX TUNE   +70% DAMAGE"
   elif ctx.slot<2 and ctx.run_guns[ctx.slot]==site[4]:
-   prompt="E   TUNE %d   /   +35%% DAMAGE   /   %d PT"%[rank+1,loot.COST[rank]]
+   prompt="F   TUNE %d   /   +35%% DAMAGE   /   %d PT"%[rank+1,loot.COST[rank]]
  elif ctx.slot>=2: prompt="SELECT SLOT 1 OR 2"
  elif ctx.farm_run.balance()<site[5]: prompt="%s   /   NEED %d MORE PT"%[site[6],site[5]-ctx.farm_run.balance()]
  else: prompt+="   /   REPLACE SLOT %d"%(ctx.slot+1)

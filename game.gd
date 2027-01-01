@@ -314,7 +314,7 @@ func start_hunt():
  elif level_id==arena.LEVEL: say("FIGHT FRIENDS FROM A LOBBY   /   ESC   PAUSE",4)
  elif level_id==city.LEVEL: say("CLEAR THE STREETS   /   REACH THE BEACON",4)
  elif practice: say("T   RESET ALL TARGETS     /     ESC   PAUSE",3)
- else: say("ARMORED   /   VAULT INTO BED FOR GUNS" if armored else "E   CLASSIC TO YOUR RIGHT     /     M   GPS",4)
+ else: say("ARMORED   /   VAULT INTO BED FOR GUNS" if armored else "F   CLASSIC TO YOUR RIGHT     /     M   GPS",4)
 
 func limb(n,a,b,r):
  n.position=(a+b)*.5
@@ -330,7 +330,7 @@ func hunt(dt):
  if practice: targets.patrol_tick(dt)
  else:
   turrets.rotary_tick(dt)
-  turrets.feed_tick(dt,key(KEY_E))
+  turrets.feed_tick(dt,key(KEY_F))
  carcasses.clean_debris()
  switch_time=maxf(0,switch_time-dt)
  swing=maxf(0,swing-dt)
@@ -511,7 +511,7 @@ func _input(e):
    if e.keycode==KEY_N:
     appearance.flip_visor()
     return
-   if gun_side and e.keycode not in [KEY_ESCAPE,KEY_E]: return
+   if gun_side and e.keycode not in [KEY_ESCAPE,KEY_F]: return
    if e.keycode==KEY_L:
     lights.toggle_lamp()
     return
@@ -519,14 +519,14 @@ func _input(e):
     targets.reset_target()
     say("TARGETS RESET",1.)
     return
-   if e.keycode==KEY_F and farm_run.action(): return
-   if e.keycode==KEY_F and overturned and vehicles.truck_action()=="flip":
+   if e.keycode==KEY_E and farm_run.action(): return
+   if e.keycode==KEY_E and overturned and vehicles.truck_action()=="flip":
     vehicles.truck_use()
     return
-   if e.keycode==KEY_F and seat==-1 and not truck_air and not overturned:
+   if e.keycode==KEY_E and seat==-1 and not truck_air and not overturned:
     vehicles.enter_cab(1)
     return
-   if e.keycode==KEY_E and puppet==null:
+   if e.keycode==KEY_F and puppet==null:
     if level_id==arena.LEVEL:
      arena.press()
      return

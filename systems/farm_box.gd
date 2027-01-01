@@ -227,7 +227,7 @@ func receive(s):
 
 func hud():
  if not nearby(): return
- var text="F   ROLL   /   %d PT"%PRICE if ctx.farm_run.balance()>=PRICE else "NEED %d MORE PT"%(PRICE-ctx.farm_run.balance())
+ var text="E   ROLL   /   %d PT"%PRICE if ctx.farm_run.balance()>=PRICE else "NEED %d MORE PT"%(PRICE-ctx.farm_run.balance())
  var sub="MYSTERY BOX   /   Anyone can take the prize"
  if not buyer and rolls_left<=0: text="WAITING FOR CLEAR LANDING SITE"
  if buyer:
@@ -236,9 +236,9 @@ func hud():
    sub="MYSTERY BOX"
   else:
    sub="%s    /    %ds"%[ctx.guns[result][0].to_upper(),ceili(left)]
-   text="E   TAKE   /   REPLACE SLOT %d"%(ctx.slot+1) if ctx.slot<2 else "SELECT SLOT 1 OR 2"
+   text="F   TAKE   /   REPLACE SLOT %d"%(ctx.slot+1) if ctx.slot<2 else "SELECT SLOT 1 OR 2"
    if result in ctx.run_guns: text="ALREADY EQUIPPED"
-   if buyer==ctx.party.local_id: text+="    /    F   PASS"
+   if buyer==ctx.party.local_id: text+="    /    E   PASS"
    else: sub="UP FOR GRABS   /   "+sub
  ctx.farm_run.strip(357,484,566,64,ctx.MINT)
  ctx.center(510,sub,17,ctx.MINT)

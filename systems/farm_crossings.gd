@@ -125,7 +125,7 @@ func tick(dt):
    clear_stage()
    refresh()
  if needed():
-  if not ctx.party.watching: interact(ctx,1,ctx.key(KEY_E),dt)
+  if not ctx.party.watching: interact(ctx,1,ctx.key(KEY_F),dt)
   for id in ctx.party.guests:
    interact(ctx.party.guests[id],id,ctx.party.controls[id].mask&128,dt)
  if phase==2:
@@ -228,7 +228,7 @@ func hud():
   elif can_work(ctx,ctx.party.local_id): text="COLLECT HAY BALE"
  if grouped(): text+="   %d/%d"%[progress.count(1.),rows[site].targets.size()]
  if carrier and carrier!=ctx.party.local_id: text="TEAMMATE CARRYING "+("FUEL" if site==0 else "TOOLS")
- elif can_work(ctx,ctx.party.local_id) and not guarding(): text="HOLD E   /   "+text
+ elif can_work(ctx,ctx.party.local_id) and not guarding(): text="HOLD F   /   "+text
  elif guarding(): text+="   /   STAY WITHIN 5m"
  run.strip(397,63,486,32,ctx.GOLD)
  run.label(404,85,text,15,ctx.WHITE,470,1)

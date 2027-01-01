@@ -198,7 +198,7 @@ func pack():
  if L0.arms.loading>0.: extra.load=true
  if absf(L0.peek)>.02: extra.peek=snappedf(L0.peek,.02)
  extra.hp=int(ceilf(g.hp))
- extra.e=g.key(KEY_E) and L0.puppet==null
+ extra.e=g.key(KEY_F) and L0.puppet==null
  extra.foot=not T.riding() and not T.bed and L0.puppet==null and L0.down<=0. and T.carried==null
  return [out,parts,extra]
 
@@ -393,7 +393,7 @@ func hunters():
 func local_view():
  var L0=L()
  var T=L0.trucks
- return {"id":me(),"p":g.origin,"v":g.speed,"h":g.height,"yaw":g.yaw,"peek":L0.peek_off(),"down":L0.down>0. or L0.map.riding,"limp":L0.puppet!=null,"cab":T.in_cab(),"bed":T.bed or T.gunner!=0,"truck":T.me,"foot":L0.down<=0. and L0.puppet==null and not T.riding() and not T.bed and T.carried==null and not L0.map.riding,"use":g.key(KEY_E),"aboard":L0.map.riding,"seat":T.seat}
+ return {"id":me(),"p":g.origin,"v":g.speed,"h":g.height,"yaw":g.yaw,"peek":L0.peek_off(),"down":L0.down>0. or L0.map.riding,"limp":L0.puppet!=null,"cab":T.in_cab(),"bed":T.bed or T.gunner!=0,"truck":T.me,"foot":L0.down<=0. and L0.puppet==null and not T.riding() and not T.bed and T.carried==null and not L0.map.riding,"use":g.key(KEY_F),"aboard":L0.map.riding,"seat":T.seat}
 
 # Whoever is closest. Animals stick with a choice for a moment.
 func prey(e):
@@ -815,7 +815,7 @@ func care(dt):
  L().map.helping=chest!=null and L().limbs.reach()==null
  for n in serum:
   if is_instance_valid(n) and (helping<=0. or L().body.back>0.): n.hide()
- if chest==null or not g.key(KEY_E) or (L().limbs.reach()!=null and helping==0.):
+ if chest==null or not g.key(KEY_F) or (L().limbs.reach()!=null and helping==0.):
   if helping>0.: L().arms.raise=1.
   helping=0.
   return
@@ -1054,5 +1054,5 @@ func hud():
   g.rect(440,560,400,52,g.INK)
   g.center(592,"YOU ARE DOWN   /   A FRIEND CAN BRING YOU BACK",15,g.GOLD)
  elif L().map.helping:
-  L().trucks.hint("HOLD E   INJECT THE SERUM")
+  L().trucks.hint("HOLD F   INJECT THE SERUM")
   if helping>0.: g.rect(415,536,450*helping/REVIVE,4,g.MINT)

@@ -253,11 +253,11 @@ func reach_for():
 func press(k):
  if not open(): return false
  if hold:
-  if k in [KEY_E,KEY_Q]:
+  if k in [KEY_F,KEY_Q]:
    let_go()
    return true
   return k==KEY_SPACE
- if k!=KEY_E or land().limbs.carry: return false
+ if k!=KEY_F or land().limbs.carry: return false
  var got=reach_for()
  if got==null: return false
  hold=got
@@ -709,10 +709,10 @@ func hud():
   ctx.rect(440,646,400,52,ctx.INK)
   if n<need: ctx.center(670,"TOO HEAVY   /   %d OF %d LIFTING"%[n,need],18,ctx.RED)
   else: ctx.center(670,"CARRYING %s"%NAMES[e.kind]+("   /   %d OF YOU"%n if n>1 else ""),18,ctx.GOLD)
-  ctx.center(689,("SPACE   SHOVE YOUR SIDE      " if n>1 else "")+"LMB   THROW      E   LET GO" if n>=need else "GET MORE HANDS ON IT      E   LET GO",13,ctx.WHITE)
+  ctx.center(689,("SPACE   SHOVE YOUR SIDE      " if n>1 else "")+"LMB   THROW      F   LET GO" if n>=need else "GET MORE HANDS ON IT      F   LET GO",13,ctx.WHITE)
   if n>1 and n>=need: level_gauge(e)
   return
  var got=reach_for()
  if got:
   var need=needed(got.e)
-  land().trucks.hint("E   CARRY "+NAMES[got.e.kind]+("      TAKES %d"%need if need>1 else ""))
+  land().trucks.hint("F   CARRY "+NAMES[got.e.kind]+("      TAKES %d"%need if need>1 else ""))

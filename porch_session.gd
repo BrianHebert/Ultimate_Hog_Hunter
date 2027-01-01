@@ -170,7 +170,7 @@ func input(e):
   return true
  if g.lowland.looks.open:
   if g.lowland.looks.input(e): return true
-  if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_O,KEY_ESCAPE,KEY_E]: g.lowland.looks.toggle()
+  if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_O,KEY_ESCAPE,KEY_F]: g.lowland.looks.toggle()
   return true
  if sheet!="": return sheet_input(e)
  if e is InputEventMouseMotion:
@@ -182,7 +182,7 @@ func input(e):
  if e is InputEventKey and e.pressed and not e.echo:
   match e.keycode:
    KEY_ESCAPE,KEY_TAB: open("SETTINGS")
-   KEY_E:
+   KEY_F:
     if station=="GUN WALL": reach_for(aimed)
     elif station!="":
      if station=="GUN BENCH": g.selected=g.data.gun
@@ -209,7 +209,7 @@ func sheet_input(e):
  if e is InputEventKey:
   # Typing a code goes to the text box, the letter E included.
   var typing=sheet=="MAP TABLE" and net.address.visible and net.address.has_focus()
-  if e.pressed and not e.echo and (e.keycode==KEY_ESCAPE or (e.keycode==KEY_E and not typing)): start()
+  if e.pressed and not e.echo and (e.keycode==KEY_ESCAPE or (e.keycode==KEY_F and not typing)): start()
   return not typing
  if e is InputEventMouseMotion:
   if g.dragging:
@@ -276,7 +276,7 @@ func hud():
  if station=="GUN WALL": wall_hint()
  elif station!="":
   g.rect(469,577,342,48,g.INK)
-  g.center(609,"E    "+(station if station!="GUN BENCH" else "PUT YOUR GUN ON THE BENCH"),20 if station!="GUN BENCH" else 17,g.GOLD)
+  g.center(609,"F    "+(station if station!="GUN BENCH" else "PUT YOUR GUN ON THE BENCH"),20 if station!="GUN BENCH" else 17,g.GOLD)
 
 # The update button, between the others at the bottom of the settings.
 func update_box():
@@ -296,13 +296,13 @@ func wall_hint():
  if aimed in g.data.owned:
   var tag="   (1)" if aimed==g.data.gun else ("   (2)" if aimed==g.data.secondary else "")
   g.rect(469,577,342,48,g.INK)
-  g.center(609,"E    TAKE  "+name+tag,20,g.GOLD)
+  g.center(609,"F    TAKE  "+name+tag,20,g.GOLD)
   return
  var rich=g.data.cash>=gun[1]
  ui.patch(Rect2(408,537,464,89),ui.PANEL,10,ui.RULE)
  ui.label(430,572,name,22,ui.PAPER)
  ui.label(704,572,"$%d"%gun[1],23,ui.ACCENT,145,2)
- ui.label(430,606,"E   BUY" if rich else "NEED $%d MORE"%(gun[1]-g.data.cash),17,ui.SAGE if rich else ui.MUTED)
+ ui.label(430,606,"F   BUY" if rich else "NEED $%d MORE"%(gun[1]-g.data.cash),17,ui.SAGE if rich else ui.MUTED)
  ui.label(655,606,"BALANCE   $%d"%g.data.cash,16,ui.MUTED,194,2)
 
 func draw_sheet():
@@ -367,7 +367,7 @@ func settings_sheet():
  g.rect(0,0,1280,720,Color("0b1514c8"))
  ui.label(0,64,"SETTINGS",30,ui.PAPER,1280,1,true)
  ui.panel(80,92,538,500,"CONTROLS")
- var rows=[["W A S D","Move"],["SHIFT","Sprint"],["CTRL / C","Crouch"],["Z","Lie down, crawl"],["SPACE","Jump, vault, climb in the truck bed"],["LMB / RMB","Fire / aim"],["R","Reload"],["1 / 2","Primary / secondary"],["3 / 4","Knife / rocket launcher"],["G / B","Grenade (hold to cook) / land mine"],["M","Field map"],["N / L","Night vision / flashlight"],["E","Use, board, climb a ladder"],["Q / E","Lean left / right"],["ALT","Hold to look around"],["V","Third person"],["O","Outfit"],["H","Hold to repair the truck"],["F3 / F11","FPS counter / fullscreen"]]
+ var rows=[["W A S D","Move"],["SHIFT","Sprint"],["CTRL / C","Crouch"],["Z","Lie down, crawl"],["SPACE","Jump, vault, climb in the truck bed"],["LMB / RMB","Fire / aim"],["R","Reload"],["1 / 2","Primary / secondary"],["3 / 4","Knife / rocket launcher"],["G / B","Grenade (hold to cook) / land mine"],["M","Field map"],["N / L","Night vision / flashlight"],["F","Use, board, climb a ladder"],["Q / E","Lean left / right"],["ALT","Hold to look around"],["V","Third person"],["O","Outfit"],["H","Hold to repair the truck"],["F3 / F11","FPS counter / fullscreen"]]
  for i in rows.size():
   ui.label(104,155+i*23,rows[i][0],15,ui.SAGE)
   ui.label(240,155+i*23,rows[i][1],16)

@@ -242,11 +242,11 @@ func carry(dt):
  return false
 
 func press_ladder(k):
- return k==KEY_E and use_ladder()
+ return k==KEY_F and use_ladder()
 
 func hint_ladder():
  var l=ladder()
- if l: land().trucks.hint("E   CLIMB "+("UP" if l[1].y>l[0].y else "DOWN"))
+ if l: land().trucks.hint("F   CLIMB "+("UP" if l[1].y>l[0].y else "DOWN"))
 
 # Names and spots for the field map.
 func places(): return []

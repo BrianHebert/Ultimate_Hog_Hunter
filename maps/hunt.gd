@@ -130,7 +130,7 @@ func can_board():
 
 func press(k):
  if riding: return true
- if k==KEY_E and can_board():
+ if k==KEY_F and can_board():
   board_ride()
   return true
  return press_ladder(k)
@@ -212,7 +212,7 @@ func ride_hud():
   ctx.rect(0,0,1280,720,Color(0,0,0,smoothstep(.88,.99,(clock/DEPART if stage=="leaving" else 0.))))
   return
  hint_ladder()
- if can_board(): land().trucks.hint("E   CLIMB ABOARD")
+ if can_board(): land().trucks.hint("F   CLIMB ABOARD")
  else: point_at(pad+Vector3.UP*3.,"HELICOPTER" if stage=="waiting" else "LANDING FIELD")
 
 # A small marker on screen, or on the edge of it when the spot is behind you.

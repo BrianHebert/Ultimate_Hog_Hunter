@@ -880,7 +880,7 @@ func truck_hud():
  if ctx.overturned:
   if ctx.seat or truck_action()=="flip":
    ctx.rect(415,495,450,41,ctx.INK)
-   ctx.center(522,"E   EXIT OVERTURNED TRUCK" if ctx.seat else "E   FLIP TRUCK",16,ctx.GOLD)
+   ctx.center(522,"F   EXIT OVERTURNED TRUCK" if ctx.seat else "F   FLIP TRUCK",16,ctx.GOLD)
   return
  if ctx.seat and ctx.level_id==ctx.farm.LEVEL:
   if ctx.ads<.5: ctx.farm_run.drive_prompt()
@@ -888,21 +888,21 @@ func truck_hud():
  if ctx.seat==-1 and not ctx.chase:
   if ctx.ads<.5:
    ctx.rect(839,23,416,42,ctx.INK)
-   ctx.txt(855,50,"PASSENGER    V  VIEW    E  EXIT" if ctx.party.occupied("cab",1) else "PASSENGER    F  DRIVE    V  VIEW    E  EXIT",15,ctx.GOLD)
+   ctx.txt(855,50,"PASSENGER    V  VIEW    F  EXIT" if ctx.party.occupied("cab",1) else "PASSENGER    E  DRIVE    V  VIEW    F  EXIT",15,ctx.GOLD)
   return
  if ctx.seat:
   ctx.rect(303,608,674,77,ctx.INK)
   ctx.center(637,(("DRIFT" if absf(ctx.slide_speed)>3. else "DRIVER")+"     %02d km/h"%int(Vector2(ctx.cruising,ctx.slide_speed).length()*3.6)) if ctx.seat==1 else "PASSENGER",20,ctx.GOLD)
-  ctx.center(667,("WASD DRIVE   SPACE DRIFT   MOUSE LOOK   L LIGHTS   " if ctx.seat==1 else ("DRIVER BUSY      " if ctx.party.occupied("cab",1) else "F   TAKE DRIVER SEAT      "))+"V   CAMERA      E   EXIT",16,ctx.WHITE)
+  ctx.center(667,("WASD DRIVE   SPACE DRIFT   MOUSE LOOK   L LIGHTS   " if ctx.seat==1 else ("DRIVER BUSY      " if ctx.party.occupied("cab",1) else "E   TAKE DRIVER SEAT      "))+"V   CAMERA      F   EXIT",16,ctx.WHITE)
   return
  var action=truck_action()
- var hint={"mount":"E   MOUNT MINIGUN   /   5.56 NATO","driver":"E   DRIVE ARMORED" if ctx.armored else "E   DRIVE CLASSIC","passenger":"E   PASSENGER SEAT","gate":"E   LOWER TAILGATE","jump":""}.get(action,"")
- if action=="gate" and ctx.gate_open: hint="E   CLOSE TAILGATE      "+("WALK OFF REAR" if ctx.in_bed else "SPACE   VAULT IN")
+ var hint={"mount":"F   MOUNT MINIGUN   /   5.56 NATO","driver":"F   DRIVE ARMORED" if ctx.armored else "F   DRIVE CLASSIC","passenger":"F   PASSENGER SEAT","gate":"F   LOWER TAILGATE","jump":""}.get(action,"")
+ if action=="gate" and ctx.gate_open: hint="F   CLOSE TAILGATE      "+("WALK OFF REAR" if ctx.in_bed else "SPACE   VAULT IN")
  if action in ["mount","cache"]:
   var side=1 if deck_point(ctx.origin).z>0 else -1
   var m=ctx.mounts[side]
   var label="LEFT" if side==1 else "RIGHT"
-  hint=("E   MOUNT "+label+" MINIGUN" if action=="mount" else ("HOLD E   RELOAD "+label if m.belt<ctx.BELT else label+" CACHE   /   FULL"))+"     %d / %d"%[m.belt,ctx.BELT]
+  hint=("F   MOUNT "+label+" MINIGUN" if action=="mount" else ("HOLD F   RELOAD "+label if m.belt<ctx.BELT else label+" CACHE   /   FULL"))+"     %d / %d"%[m.belt,ctx.BELT]
   if m.feed>0.: ctx.rect(415,537,450*m.feed/ctx.FEED_SECONDS,6,ctx.GOLD)
  if action in ["driver","passenger"] and ctx.party.occupied("cab",1 if action=="driver" else -1): hint="SEAT OCCUPIED"
  if action in ["mount","cache"] and ctx.party.occupied("gun",1 if deck_point(ctx.origin).z>0 else -1): hint="MINIGUN IN USE"

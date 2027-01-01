@@ -98,7 +98,7 @@ func header(game):
  if game.page==2:
   button(25,637,225,60,"PLAY WITH FRIENDS",["open_coop"])
   button(1030,637,225,60,"QUIT GAME",["quit"])
-  label(260,675,"High Porch     /     E to interact with lodge stations",17,MUTED,760,1)
+  label(260,675,"High Porch     /     F to interact with lodge stations",17,MUTED,760,1)
   return
  if game.page==3:
   label(0,672,"HIGH PORCH     /     WILDLIFE COLLECTION",17,SAGE,1280,1)
@@ -226,7 +226,7 @@ func guide(game):
 
 func controls(game):
  panel(80,100,538,496,"FIELD CONTROLS")
- var keys=["W A S D","SHIFT","C / CTRL","SPACE","LMB / RMB","R","1 / 2","3 / 4","G / B","M","N / L","E","SPACE / V","F / Q","ESC","F3 / F11"]
+ var keys=["W A S D","SHIFT","C / CTRL","SPACE","LMB / RMB","R","1 / 2","3 / 4","G / B","M","N / L","F","SPACE / V","E / Q","ESC","F3 / F11"]
  var acts=["Move","Sprint","Crouch for silent steps","Jump","Fire / aim","Reload","Primary / secondary","Knife / RPG","Hold to cook grenade / plant mine","Wildlife GPS","Night vision / flashlight","Seat, tailgate, pick up or refit a wheel","Vault, brake or drift / camera","Take driver seat / drop wheel","Open pause menu","FPS counter / fullscreen"]
  for i in keys.size():
   label(104,170+i*27,keys[i],15,SAGE)

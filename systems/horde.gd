@@ -175,7 +175,7 @@ func pickup_tick(dt):
   signal_site(ground(NORTH_LZ))
   ctx.party.relay("horde_site",[destination])
  call_progress=0.
- request_pickup(ctx,1,ctx.key(KEY_E),dt)
+ request_pickup(ctx,1,ctx.key(KEY_F),dt)
  for id in ctx.party.guests:
   request_pickup(ctx.party.guests[id],id,ctx.party.controls[id].mask&128,dt)
  if call_progress<2.: return
@@ -316,7 +316,7 @@ func tick(dt):
   var cleared=1.-float(pending+ctx.hogs.size())/wave_size
   var target=(wave-1+(.72*cleared if delay<=0. else 1.))*.2
   dusk=move_toward(dusk,target,dt*(.011 if delay>0. else .005))
- refill(1,ctx,ctx.key(KEY_E),dt)
+ refill(1,ctx,ctx.key(KEY_F),dt)
  local_progress=progress.get(1,0.)
  for id in ctx.party.guests:
   refill(id,ctx.party.guests[id],bool(ctx.party.controls[id].mask&128),dt)
@@ -380,7 +380,7 @@ func hud():
   label_at(destination,"OPTIONAL LZ")
   if at_pickup(ctx):
    ctx.farm_run.strip(397,63,486,32,ctx.GOLD)
-   ctx.center(85,"EXIT TRUCK TO CALL" if ctx.seat or ctx.in_bed else "HOLD E   /   CALL TEAM PICKUP    2s",16,ctx.WHITE)
+   ctx.center(85,"EXIT TRUCK TO CALL" if ctx.seat or ctx.in_bed else "HOLD F   /   CALL TEAM PICKUP    2s",16,ctx.WHITE)
    ctx.rect(400,91,480*minf(1.,call_progress*.5),4,ctx.GOLD)
  elif ctx.crossings.active() and (ctx.crossings.needed() or delay>0.) and (compass_target==Vector3.ZERO or ctx.crossings.can_work(ctx,ctx.party.local_id)): ctx.crossings.hud()
  elif compass_target!=Vector3.ZERO: label_at(compass_target,"LAST PACK")
@@ -398,7 +398,7 @@ func hud():
  if not ctx.gps: ctx.stations.hud()
  var site=ctx.stations.nearby(ctx,ctx.stations.crates)
  if site>=0 and not ctx.gps:
-  var prompt="HOLD E    REFILL WEAPONS + RPG    %ds"%int(refill_seconds())
+  var prompt="HOLD F    REFILL WEAPONS + RPG    %ds"%int(refill_seconds())
   if ctx.stations.available(site)>0: prompt="NEXT REFILL    %ds"%ctx.stations.available(site)
   elif ctx.reload_time>0.: prompt="FINISH RELOADING"
   elif stocked(ctx,ctx.party.local_id): prompt="AMMO FULL"

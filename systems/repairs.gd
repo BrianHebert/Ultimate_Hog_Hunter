@@ -234,15 +234,15 @@ func tire_hud():
    ctx.txt(loc.x-47,loc.y,("HUB" if ctx.carried>=0 else "TIRE")+"  %dm"%roundi(p.distance_to(ctx.cam.position)),14,ctx.GOLD)
  if ctx.seat==1 and not ctx.loose_wheels.is_empty():
   ctx.rect(425,26,430,42,ctx.INK)
-  ctx.center(54,"MISSING WHEELS   %d   /   E  EXIT TO REPAIR"%ctx.loose_wheels.size(),16,ctx.GOLD)
+  ctx.center(54,"MISSING WHEELS   %d   /   F  EXIT TO REPAIR"%ctx.loose_wheels.size(),16,ctx.GOLD)
  if ctx.seat or ctx.in_bed: return
  if ctx.carried>=0:
   ctx.rect(391,533,498,46,ctx.INK)
   var slot=nearest_hub()
-  ctx.center(562,(blocker if blocker!="" else ("E   REFIT   "+CORNERS[slot] if slot>=0 else "CARRY TO ANY EMPTY HUB"))+"     /     Q   DROP",16,ctx.GOLD)
+  ctx.center(562,(blocker if blocker!="" else ("F   REFIT   "+CORNERS[slot] if slot>=0 else "CARRY TO ANY EMPTY HUB"))+"     /     Q   DROP",16,ctx.GOLD)
  elif nearest_tire()>=0:
   ctx.rect(422,493,436,44,ctx.INK)
-  ctx.center(522,"E   RETRIEVE WHEEL     /     F   FLIP TRUCK" if ctx.overturned and ctx.vehicles.truck_action()=="flip" else "E   RETRIEVE WHEEL",17,ctx.GOLD)
+  ctx.center(522,"F   RETRIEVE WHEEL     /     E   FLIP TRUCK" if ctx.overturned and ctx.vehicles.truck_action()=="flip" else "F   RETRIEVE WHEEL",17,ctx.GOLD)
 
 func wheel_contact(p):
  if p.distance_squared_to(ctx.truck.position)>24.: return -1

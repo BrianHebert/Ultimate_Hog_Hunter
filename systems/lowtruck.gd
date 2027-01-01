@@ -1439,11 +1439,11 @@ func vault():
 func press(k):
  if seat and k in [KEY_R,KEY_1,KEY_2] and land().map.gun_at_wheel() and land().limbs.arms()>0: bring_up()
  match k:
-  KEY_E: use()
+  KEY_F: use()
   KEY_V:
    if seat: chase=not chase
    elif climb<=0. and feeding<=0.: land().body.toggle()
-  KEY_F:
+  KEY_E:
    var why=land().limbs.refuse(["cab",me,1]) if seat==-1 else ""
    if why: ctx.say(why,1.4)
    elif seat==-1 and me.speed<1. and not ctx.party.wire.taken(me,1): seat=1; ctx.sound.own("cloth",4.); ctx.yaw=me.heading
@@ -1897,7 +1897,7 @@ func reload_hands():
 # ---------------------------------------------------------------- every frame
 
 func tick(dt):
- held_e=ctx.key(KEY_E)
+ held_e=ctx.key(KEY_F)
  for t in trucks.duplicate():
   if t.asleep: continue
   var mine=me==t and seat==1 and crossing<=0. and land().down<=0.
@@ -2008,11 +2008,11 @@ func hud():
   var g=me.guns[gunner]
   ctx.rect(411,18,458,56,ctx.INK)
   ctx.txt(423,45,"%03d / %d"%[g.belt,BELT],16,ctx.WHITE)
-  ctx.txt(536,45,"OVERHEATED" if g.locked else ("EMPTY   /   E, THEN HOLD E AT THE AMMO BOX" if g.belt<=0 else "HEAT"),15 if g.belt>0 else 12,ctx.RED if g.locked or g.belt<=0 else ctx.GOLD)
+  ctx.txt(536,45,"OVERHEATED" if g.locked else ("EMPTY   /   F, THEN HOLD F AT THE AMMO BOX" if g.belt<=0 else "HEAT"),15 if g.belt>0 else 12,ctx.RED if g.locked or g.belt<=0 else ctx.GOLD)
   ctx.rect(423,55,434,7,ctx.DIM)
   ctx.rect(423,55,434*g.heat,7,ctx.RED if g.locked or g.heat>.8 else ctx.GOLD)
   ctx.rect(315,674,650,36,ctx.INK)
-  ctx.center(698,("RIGHT" if gunner>0 else "LEFT")+" MINIGUN     LMB  FIRE     RMB  ZOOM     E  RELEASE",16,ctx.GOLD)
+  ctx.center(698,("RIGHT" if gunner>0 else "LEFT")+" MINIGUN     LMB  FIRE     RMB  ZOOM     F  RELEASE",16,ctx.GOLD)
   for i in 4:
    var v=Vector2.from_angle(i*PI*.5)
    ctx.ui.draw_line(Vector2(640,360)+v*5,Vector2(640,360)+v*13,ctx.WHITE,2)
@@ -2021,14 +2021,14 @@ func hud():
   var t=me
   var health=1.-t.wear/LIMIT
   bar(20,"BODY   %d%%"%ceili(health*100.),health,ctx.GOLD if health>.3 else ctx.RED)
-  if t.over: hint("E   CLIMB OUT")
+  if t.over: hint("F   CLIMB OUT")
   elif seat==1:
    ctx.rect(303,676,674,38,ctx.INK)
    ctx.txt(318,701,("DRIFT" if absf(t.slip)>3. else ("ARMORED" if t.armored else "CLASSIC"))+"   %02d km/h"%int(Vector2(t.speed,t.slip).length()*3.6),17,ctx.GOLD)
-   ctx.txt(520,701,"WASD DRIVE    SPACE DRIFT    L LIGHTS    V CAMERA    E EXIT" if not land().map.gun_at_wheel() else "WASD DRIVE    RMB AIM    LMB SHOOT    V CAMERA    E EXIT",14,ctx.WHITE)
+   ctx.txt(520,701,"WASD DRIVE    SPACE DRIFT    L LIGHTS    V CAMERA    F EXIT" if not land().map.gun_at_wheel() else "WASD DRIVE    RMB AIM    LMB SHOOT    V CAMERA    F EXIT",14,ctx.WHITE)
   else:
    ctx.rect(839,130,416,38,ctx.INK)
-   ctx.txt(855,155,"PASSENGER    F  DRIVE    V  VIEW    E  EXIT",15,ctx.GOLD)
+   ctx.txt(855,155,"PASSENGER    E  DRIVE    V  VIEW    F  EXIT",15,ctx.GOLD)
   return
  for t in trucks:
   if fixable(t):
@@ -2037,18 +2037,18 @@ func hud():
  var a=action()
  if a.is_empty() or climb>0.: return
  match a[0]:
-  "cab": hint(("E   DRIVE "+("ARMORED" if a[1].armored else "CLASSIC")) if a[2]==1 else "E   PASSENGER SEAT")
-  "gate": hint("E   %s TAILGATE%s"%["CLOSE" if a[1].gate else "LOWER","" if bed else "      SPACE   CLIMB IN"])
-  "flip": hint("E   FLIP TRUCK")
+  "cab": hint(("F   DRIVE "+("ARMORED" if a[1].armored else "CLASSIC")) if a[2]==1 else "F   PASSENGER SEAT")
+  "gate": hint("F   %s TAILGATE%s"%["CLOSE" if a[1].gate else "LOWER","" if bed else "      SPACE   CLIMB IN"])
+  "flip": hint("F   FLIP TRUCK")
   "taken": hint("SOMEBODY SITS THERE")
-  "lift": hint("E   PICK UP WHEEL")
-  "fit": hint("E   FIT %s WHEEL"%CORNERS[a[2]])
+  "lift": hint("F   PICK UP WHEEL")
+  "fit": hint("F   FIT %s WHEEL"%CORNERS[a[2]])
   "carry": hint("CARRY IT TO A BARE HUB      Q   DROP")
   "blocked": hint(a[1]+"      Q   DROP")
-  "gun": hint("E   MAN %s MINIGUN     %d / %d"%["RIGHT" if a[2]>0 else "LEFT",a[1].guns[a[2]].belt,BELT])
+  "gun": hint("F   MAN %s MINIGUN     %d / %d"%["RIGHT" if a[2]>0 else "LEFT",a[1].guns[a[2]].belt,BELT])
   "cache":
    if feeding>0.:
     # Down out of the way of the work.
     ctx.rect(515,690,250,12,ctx.INK)
     ctx.rect(518,693,244*minf(1.,feeding/DONE),6,ctx.GOLD)
-   else: hint("HOLD E   RELOAD %s     %d / %d"%["RIGHT" if a[2]>0 else "LEFT",a[1].guns[a[2]].belt,BELT])
+   else: hint("HOLD F   RELOAD %s     %d / %d"%["RIGHT" if a[2]>0 else "LEFT",a[1].guns[a[2]].belt,BELT])

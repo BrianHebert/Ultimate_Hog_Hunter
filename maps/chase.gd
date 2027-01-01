@@ -1567,7 +1567,7 @@ func receive(s):
 func press(k):
  var T=land().trucks
  # On its roof with you inside: one key puts it back on its wheels.
- if k==KEY_E and T.seat and T.me and T.me.over and not T.me.wrecked:
+ if k==KEY_F and T.seat and T.me and T.me.over and not T.me.wrecked:
   T.flip(T.me)
   return true
  return press_ladder(k)
@@ -1584,6 +1584,6 @@ func hud():
  ctx.rect(41,76,268*clampf(best/GOAL,0.,1.),5,ctx.GOLD)
  for q in STOPS.slice(1): ctx.rect(41+268*q[0]/GOAL,74,2,9,ctx.WHITE)
  var T=land().trucks
- if T.seat and T.me and T.me.over: T.hint("E   ROLL THE TRUCK BACK OVER")
+ if T.seat and T.me and T.me.over: T.hint("F   ROLL THE TRUCK BACK OVER")
  if done>0.: ctx.rect(0,0,1280,720,Color(0,0,0,smoothstep(2.6,3.9,done)))
  if land().down<=0. and T.me==null and T.trucks.size() and best<200.: point_at(T.trucks[0].root.position+Vector3.UP*2.6,"YOUR TRUCK")

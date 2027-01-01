@@ -14,7 +14,7 @@ const PERKS=[
  ["Thick hide",600,"Half bite damage"],
  ["Heavy hitter",850,"+30% gun damage"]]
 const TITLES=["","Open season","Dust runners","The choir","Battering rams","Gold rush","Night riders","Last stand","Get out"]
-const HINTS=["F at a gun rack buys its perk","Chain 5 kills for a damage boost","Orange runners sprint around your flanks","Drop the gold howlers before they rally the pack","Blue bruisers shove hunters and hammer tires","Fight near the marked rack for double pay","Fast packs and a Titan in the dark","Mixed packs and two Titans","Keep the landing field clear until it leaves"]
+const HINTS=["E at a gun rack buys its perk","Chain 5 kills for a damage boost","Orange runners sprint around your flanks","Drop the gold howlers before they rally the pack","Blue bruisers shove hunters and hammer tires","Fight near the marked rack for double pay","Fast packs and a Titan in the dark","Mixed packs and two Titans","Keep the landing field clear until it leaves"]
 const JOBS=[
  ["RANCH POWER",["Take the fuel can","Fuel the generator"],"2 s ammo refills all run",[.6,2.]],
  ["WINDMILL",["Release the mill brake","Guard the hopper"],"Sell flour for 600 PT",[1.4,5.]],
@@ -490,7 +490,7 @@ func tick(dt):
 
 func refill(dt):
  var i=near(crates)
- if i<0 or not ctx.key(KEY_E) or cooled.has(i) or full() or claimed_here():
+ if i<0 or not ctx.key(KEY_F) or cooled.has(i) or full() or claimed_here():
   filling=0.
   return
  filling+=dt
@@ -824,13 +824,13 @@ func give(gun,price):
 
 func press(k):
  var T=land().trucks
- if k==KEY_F and T.seat==1:
+ if k==KEY_E and T.seat==1:
   ctx.sound.hear("horn",T.me.root.position+Vector3.UP)
   W().ask("map",["horn",0])
   return true
  if not on_foot() or land().arms.loading>0.: return false
  var i=near(racks,2.4)
- if k==KEY_F:
+ if k==KEY_E:
   if at_chest():
    roll()
    return true
@@ -841,7 +841,7 @@ func press(k):
    say("%s   /   %s"%[PERKS[i][0].to_upper(),PERKS[i][2]],3.)
    ctx.sound.own("perk")
   return true
- if k!=KEY_E: return false
+ if k!=KEY_F: return false
  if at_chest() and not claimed_here():
   if chest_state=="offer" and chest_gun not in land().kit.own:
    give(chest_gun,0)
@@ -984,44 +984,44 @@ func hud():
    var part=JOBS[i][1][mini(phase if claimed==i else 0,JOBS[i][1].size()-1)].to_upper()
    if grouped(i): part+="   %d / %d"%[work.slice(0,steps[i].size()).count(1.) if claimed==i else 0,steps[i].size()]
    if guarding(i): part+="   /   STAY CLOSE"
-   elif claimed_here(): part="HOLD E   /   "+part
+   elif claimed_here(): part="HOLD F   /   "+part
    C.rect(388,60,504,30,C.INK)
    C.center(81,part,14,C.GOLD)
    if claimed==i and work[j]>0.: C.rect(388,88,504*work[j],3,C.GOLD)
  elif i<0 and countdown<0.:
   map.point_at(map.LZ+Vector3.UP*3.,"NORTH FIELD",C.MINT)
   if Vector2(ctx.origin.x-map.LZ.x,ctx.origin.z-map.LZ.z).length()<12.:
-   land().trucks.hint("HOLD E   CALL THE HELICOPTER")
+   land().trucks.hint("HOLD F   CALL THE HELICOPTER")
    if calling>0.: C.rect(490,600,300*calling/2.,4,C.MINT)
  if lost_for>6.:
   for e in living(): map.point_at(e.p+Vector3.UP*1.6,"",Color("ffb060"))
  if land().trucks.seat==1:
   C.rect(1010,601,245,29,C.INK)
-  C.txt(1026,621,"F   HORN" if horn_wait<=0. else "HORN IN %ds"%ceili(horn_wait),13,C.WHITE)
+  C.txt(1026,621,"E   HORN" if horn_wait<=0. else "HORN IN %ds"%ceili(horn_wait),13,C.WHITE)
  prompts()
 
 func prompts():
  var C=ctx
  if claimed_here(): return
  if at_chest():
-  var a="F   ROLL   /   %d PT"%PRICE if balance()>=PRICE else "NEED %d MORE PT"%(PRICE-balance())
+  var a="E   ROLL   /   %d PT"%PRICE if balance()>=PRICE else "NEED %d MORE PT"%(PRICE-balance())
   if chest_state=="spin": a="ROLLING..."
-  if chest_state=="offer": a=("E   TAKE %s      F   PASS"%ctx.guns[chest_gun][0].to_upper() if chest_gun not in land().kit.own else "ALREADY YOURS")+"      %ds"%ceili(chest_left)
+  if chest_state=="offer": a=("F   TAKE %s      E   PASS"%ctx.guns[chest_gun][0].to_upper() if chest_gun not in land().kit.own else "ALREADY YOURS")+"      %ds"%ceili(chest_left)
   card("MYSTERY CHEST",a)
   return
  var i=near(racks,2.4)
  if i>=0:
   var s=map.SITES[i]
-  var a="E   BUY %s   /   %d PT"%[s[4],s[3]]
+  var a="F   BUY %s   /   %d PT"%[s[4],s[3]]
   if s[2] in land().kit.own:
    var rank=tuned.get(s[2],0)
    if rank>=COST.size(): a="%s   /   FULLY TUNED"%s[4]
-   elif land().arms.id==s[2]: a="E   TUNE   +35%% DAMAGE   /   %d PT"%COST[rank]
+   elif land().arms.id==s[2]: a="F   TUNE   +35%% DAMAGE   /   %d PT"%COST[rank]
    else: a="HOLD THE %s TO TUNE IT"%s[4]
   elif balance()<s[3]: a="%s   /   NEED %d MORE PT"%[s[4],s[3]-balance()]
   else: a+="   /   REPLACES YOUR GUN"
   var p=PERKS[i]
-  var b="F   %s   /   %s   /   %d PT"%[p[0].to_upper(),p[2],p[1]]
+  var b="E   %s   /   %s   /   %d PT"%[p[0].to_upper(),p[2],p[1]]
   if owns(i): b="%s   /   ACTIVE"%p[0].to_upper()
   elif perks.size()>=3: b="3 OF 3 PERKS IN USE"
   elif balance()<p[1]: b="%s   /   %s   /   NEED %d MORE PT"%[p[0].to_upper(),p[2],p[1]-balance()]
@@ -1032,7 +1032,7 @@ func prompts():
   if cooled.has(i): card("AMMO CRATE","REFILLS IN %ds"%ceili(cooled[i]))
   elif full(): card("AMMO CRATE","YOU ARE FULL")
   else:
-   card("AMMO CRATE","HOLD E   REFILL")
+   card("AMMO CRATE","HOLD F   REFILL")
    if filling>0.: C.rect(360,588,560*filling/(2. if earned(0) else 4.),4,C.GOLD)
 
 func card(a,b):

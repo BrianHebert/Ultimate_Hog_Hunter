@@ -10,7 +10,7 @@ const PERKS=[
  ["Thick hide",600,"Half bite damage"],
  ["Heavy hitter",850,"+30% gun damage"]]
 const TITLES=["","Open season","Dust runners","The choir","Battering rams","Gold rush","Night riders","Last stand","Get out"]
-const HINTS=["F at gun racks buys perks","Chain 5 kills for a team damage boost","Orange runners sprint around your flanks","Drop the gold howlers before they rally the pack","Blue bruisers shove hunters and hammer tires","Fight near the marked rack for double pay","Fast packs and a Titan in the dark","Mixed packs and two Titans","Keep the pickup clear until the timer ends"]
+const HINTS=["E at gun racks buys perks","Chain 5 kills for a team damage boost","Orange runners sprint around your flanks","Drop the gold howlers before they rally the pack","Blue bruisers shove hunters and hammer tires","Fight near the marked rack for double pay","Fast packs and a Titan in the dark","Mixed packs and two Titans","Keep the pickup clear until the timer ends"]
 const PLAIN=0
 const RUNNER=1
 const HOWLER=2
@@ -327,7 +327,7 @@ func score(h,shooter,base):
 func rack_prompt(i):
  var build=perks.get(ctx.party.local_id,[])
  var perk=PERKS[i]
- var action="F   %d PT"%perk[1]
+ var action="E   %d PT"%perk[1]
  if i in build: action="EQUIPPED"
  elif build.size()>=3: action="SLOTS FULL"
  elif balance()<perk[1]: action="NEED %d MORE PT"%(perk[1]-balance())
@@ -350,9 +350,9 @@ func strip(x,y,w,h,tint):
 
 func drive_prompt():
  var driver=ctx.seat==1
- var controls="SPACE   Drift      L   Lights" if driver else ("Driver seated" if ctx.party.occupied("cab",1) else "F   Take wheel")
+ var controls="SPACE   Drift      L   Lights" if driver else ("Driver seated" if ctx.party.occupied("cab",1) else "E   Take wheel")
  strip(420,653,440,42,MOSS)
- label(430,680,controls+"      V   View      E   Exit",16,PAPER,420,1)
+ label(430,680,controls+"      V   View      F   Exit",16,PAPER,420,1)
 
 func vehicle_status(health):
  var y=625 if ctx.seat==1 or ctx.chase else 543
@@ -425,7 +425,7 @@ func hud():
    label(41,y,"%02d   %s"%[i+1,site[0].to_upper()],14,HONEY)
    label(169,y,"%s   %d PT"%[site[6],site[5]],14,PAPER)
    label(41,y+19,"%s   /   %s"%[PERKS[i][0],"EQUIPPED" if i in build else "%d PT"%PERKS[i][1]],14,MOSS if i in build else PAPER)
-  label(41,564,"E Buy / Tune    F Perk    Hold E Refill",13,HONEY)
+  label(41,564,"F Buy / Tune    E Perk    Hold F Refill",13,HONEY)
   return
  var message=HINTS[event] if not rest or event==0 else HINTS[upcoming] if upcoming!=8 else "Helicopter inbound   /   Get ready to move"
  if rest and upcoming==5: message="Next double pay zone   /   "+ctx.stations.SITES[bounty][0]
@@ -471,7 +471,7 @@ func hud():
   label(40,131,"OVERDRIVE   +50%% DMG   %ds"%ceili(frenzy) if frenzy>0. else "TEAM CHAIN     %d / 5"%streak,16,MOSS)
   ctx.rect(27,139,285*(frenzy/7. if frenzy>0. else window/4.),4,MOSS)
  if ctx.seat==1 or lure>0.:
-  var horn_status="F   HONK TO DRAW PACKS" if cooldown<=0. else "F   HORN   /   LURE IN %ds"%ceili(cooldown)
+  var horn_status="E   HONK TO DRAW PACKS" if cooldown<=0. else "E   HORN   /   LURE IN %ds"%ceili(cooldown)
   if lure>0.: horn_status="PACKS ON TRUCK   /   %ds"%ceili(lure)
   var y=502 if ctx.seat==-1 and not ctx.chase else 581
   strip(986,y,270,30,HONEY)

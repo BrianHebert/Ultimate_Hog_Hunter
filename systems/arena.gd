@@ -173,7 +173,7 @@ func prompt():
  var i=switch_at(ctx.origin)
  if i<0 or ctx.hp<=0: return
  ctx.rect(441,584,398,42,ctx.INK)
- ctx.center(611,"E    "+("RESTORE " if ctx.limbs.missing(ctx.lost,i) else "REMOVE ")+ctx.limbs.NAMES[i],18,ctx.GOLD)
+ ctx.center(611,"F    "+("RESTORE " if ctx.limbs.missing(ctx.lost,i) else "REMOVE ")+ctx.limbs.NAMES[i],18,ctx.GOLD)
 
 func box_at(p,pad=0.):
  for i in solids.size():

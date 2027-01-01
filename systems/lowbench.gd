@@ -396,7 +396,7 @@ func drop():
 
 func input(e):
  if e is InputEventKey:
-  if e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_E]:
+  if e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_F]:
    if ready_now(): put_back()
   return true
  if not ready_now() or slot>=0: return true

@@ -236,8 +236,8 @@ func press(k):
   if k==KEY_Q:
    throw(Vector3(-sin(ctx.yaw),0,-cos(ctx.yaw))*1.2)
    return true
-  return k==KEY_E and (fits()!=null or wire().patient()!=null)
- if k!=KEY_E: return false
+  return k==KEY_F and (fits()!=null or wire().patient()!=null)
+ if k!=KEY_F: return false
  var q=reach()
  if q==null: return false
  carry=[q[0],q[1]]
@@ -484,7 +484,7 @@ func mend(dt):
   carry=null
  follow(dt)
  var on=fits()
- if on==null or not ctx.key(KEY_E) or wire().helping>0.:
+ if on==null or not ctx.key(KEY_F) or wire().helping>0.:
   work=0.
   return
  if work==0.: ctx.sound.own("cloth",4.)
@@ -608,7 +608,7 @@ func hud():
   var on=fits()
   ctx.rect(380,646,520,52,ctx.INK)
   ctx.center(670,"CARRYING "+whose(carry[0],carry[1]),18,ctx.GOLD)
-  ctx.center(689,("HOLD E   "+("PUT IT BACK ON" if on==wire().me() else "PUT IT ON "+wire().title(on))+"      " if on!=null else "")+"HOLD LMB   THROW      Q   DROP",13,ctx.WHITE)
+  ctx.center(689,("HOLD F   "+("PUT IT BACK ON" if on==wire().me() else "PUT IT ON "+wire().title(on))+"      " if on!=null else "")+"HOLD LMB   THROW      Q   DROP",13,ctx.WHITE)
   if on!=null: ctx.rect(380,698,520.*clampf(work,0.,1.),4,ctx.MINT)
   if wind>0.:
    ctx.rect(540,596,200,14,ctx.INK)
@@ -623,7 +623,7 @@ func hud():
    if is_instance_valid(b) and holder(id,i)<0: tag(b.global_position+Vector3.UP*.35,"%s   %d M"%[ctx.limbs.NAMES[i],roundi(b.global_position.distance_to(ctx.origin))],Color(wire().tint(id)))
  var q=reach()
  if q==null and wire().broken()!="": land().trucks.hint("PUT BACK FIRST:   "+wire().broken())
- if q: land().trucks.hint("E   PICK UP "+whose(q[0],q[1]))
+ if q: land().trucks.hint("F   PICK UP "+whose(q[0],q[1]))
 
 func tick(dt):
  wind_up(dt)

@@ -36,7 +36,7 @@ func level(_id):
  dirt=Color("cda970")
  field=LZ
  parked=[[Vector3(-52,0,104),-1.2,ctx.armored]]
- tip="3   KNIFE     4   RPG     M   MAP + JOBS     F   HORN IN THE TRUCK"
+ tip="3   KNIFE     4   RPG     M   MAP + JOBS     E   HORN IN THE TRUCK"
  loop=curve(LOOP,true)
  paths=[
   curve([Vector2(20,106),Vector2(18,74),Vector2(15,42),Vector2(16,6),Vector2(15,-34),Vector2(10,-74),Vector2(0,-110)]),
@@ -379,7 +379,7 @@ func guard(p): return run.guard(p)
 
 func press(k):
  if riding: return true
- if k==KEY_E and can_board():
+ if k==KEY_F and can_board():
   board_ride()
   return true
  return run.press(k)

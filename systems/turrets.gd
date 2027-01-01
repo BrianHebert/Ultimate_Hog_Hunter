@@ -206,13 +206,13 @@ func rotary_hud():
  var m=ctx.mounts[ctx.gun_side]
  ctx.rect(411,18,458,56,ctx.INK)
  var status="OVERHEATED" if m.locked else "HEAT"
- if m.belt==0: status="EMPTY   /   E THEN USE FRONT CACHE"
+ if m.belt==0: status="EMPTY   /   F THEN USE FRONT CACHE"
  ctx.txt(423,45,"%03d / %d"%[m.belt,ctx.BELT],16,ctx.WHITE)
  ctx.txt(536,45,status,15,ctx.RED if m.locked or not m.belt else ctx.GOLD)
  ctx.rect(423,55,434,7,ctx.DIM)
  ctx.rect(423,55,434*m.heat,7,ctx.RED if m.locked or m.heat>.8 else ctx.GOLD)
  ctx.rect(315,674,650,36,ctx.INK)
- ctx.center(698,("LEFT" if ctx.gun_side==1 else "RIGHT")+"  /  5.56 NATO     LMB  FIRE     RMB  ZOOM     E  RELEASE",16,ctx.GOLD)
+ ctx.center(698,("LEFT" if ctx.gun_side==1 else "RIGHT")+"  /  5.56 NATO     LMB  FIRE     RMB  ZOOM     F  RELEASE",16,ctx.GOLD)
  for i in 4:
   var v=Vector2.from_angle(i*PI*.5)
   ctx.ui.draw_line(Vector2(640,360)+v*5,Vector2(640,360)+v*13,ctx.WHITE,2)
