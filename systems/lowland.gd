@@ -663,7 +663,9 @@ func pads_near(p):
 func slide(p,r):
  for q in pads_near(p):
   var flat=Vector2(p.x,p.z)
-  if q.size()==3 or q.size()==7:
+  if q.size()==8:
+   if p.y+.35>q[7] or p.y+1.6<q[6]: continue
+  elif q.size()==3 or q.size()==7:
    if p.y<q[-1]-1.3 or p.y>q[-1]+4.: continue
   if q.size()<4:
    var gap=flat-q[0]
@@ -2011,7 +2013,9 @@ func shoot():
 
 func startle(radius,at=null):
  if at==null: at=ctx.origin
- if map.home and map.wild: map.wild.bang(at,radius)
+ if map.home and map.wild:
+  map.wild.bang(at,radius)
+  map.town.bang(at,radius)
  if not wire().boss():
   if ctx.elapsed>told_noise:
    told_noise=ctx.elapsed+.25

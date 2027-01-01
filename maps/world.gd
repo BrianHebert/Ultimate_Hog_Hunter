@@ -94,6 +94,7 @@ func height(p):
  return soil(p)
 
 # The mountain lake behind the dam stands higher than all the rest.
+var town
 var tarn=[]
 var tarn_cells={}         # eight metre squares the mountain lake covers
 var pond_near={}          # 64 m square -> ponds in it, each at its own height
@@ -609,7 +610,7 @@ func set_scene():
   var walls=[]
   if not THIN.has(id):
    if info.walls.has(id):
-    for w in info.walls[id]: walls.append([Vector2(w[0],w[1]),Vector2(w[2],w[3])])
+    for w in info.walls[id]: walls.append([Vector2(w[0],w[1]),Vector2(w[2],w[3])]+w.slice(4))
    else:
     var m=box.get_center()
     walls.append([Vector2(m.x,m.z),Vector2(box.size.x,box.size.z)*.47])
@@ -740,6 +741,14 @@ func lamp_at(at,color,far,power):
 func extras(id,xf):
  var yaw=xf.basis.get_euler().y
  var y=xf.origin.y
+ for r in info.floors.get(id,[]):
+  match r[0]:
+   "deck": add_deck(xf*Vector3(r[1],0,r[2]),yaw,Vector2(r[3],r[4]),y+r[5])
+   "ramp": add_ramp(xf*Vector3(r[1],0,r[2]),yaw,Vector2(r[3],r[4]),y+r[5],y+r[6])
+   "lamp":
+    lamp_at(xf*Vector3(r[1],r[2],r[3]),r[4],r[5],r[6])
+    land().lights.always.append(land().lights.lamps.back()[0])
+   "ladder": ladders.append([xf*Vector3(r[1],r[2],r[3]),xf*Vector3(r[4],r[5],r[6])])
  match id:
   "tr_deck":
    # Twelve corners are three oblong floors laid over each other.
@@ -767,7 +776,6 @@ func extras(id,xf):
   "ic_hall","hl_mead":
    lamp_at(xf*Vector3(0,2.2,0),"ff9a4a",17.,3.2)
    flicker.append([land().lights.lamps.back(),3.2,.3,xf.origin.x])
-  "wt_saloon": lamp_at(xf*Vector3(0,3.,0),"ffb55a",13.,2.6)
   "wt_smith": lamp_at(xf*Vector3(-1.9,1.9,1.),"ff7a2e",9.,2.2)
   "dam":
    for a in [-.75,-.25,.25,.75]: lamp_at(xf*Vector3(sin(a)*77.,5.,-cos(a)*77.),"ffdf9a",22.,3.)
@@ -844,8 +852,9 @@ func build_in(q,sorts,cells,rings):
  var back=xf.affine_inverse()
  for w in q[2]:
   var far=(w[0].abs()+w[1]).length()*size
-  into(cells,[flat,far,back,xf,w[0],w[1]]+([xf.origin.y] if up else []),far+1.6)
-  if up: continue
+  # Some walls and furniture only stand on one floor.
+  into(cells,[flat,far,back,xf,w[0],w[1]]+([xf.origin.y] if up else ([xf.origin.y+w[2]*size,xf.origin.y+w[3]*size] if w.size()>2 else [])),far+1.6)
+  if up or w.size()>2 and w[2]>1.: continue
   var step=.55/size
   var nx=maxi(1,ceili(w[1].x*2./step))
   var nz=maxi(1,ceili(w[1].y*2./step))
@@ -1482,6 +1491,7 @@ func rouse(s):
   if soil(p)<water_level(p)-.4: p=s[0]
   var e=land().add([s[1],p.x,p.z])
   e.site=s
+  if town!=null and town.row!=null and is_same(s,town.row): town.marked(e)
   s[4].append(e)
 
 func doze(s):
@@ -1502,7 +1512,7 @@ func park(e,still):
 
 func killed(e):
  if e.has("site"): e.site[3]=maxi(0,e.site[3]-1)
-func sheltered(p): return Vector2(p.x,p.z).length()<78.
+func sheltered(p): return Vector2(p.x,p.z).length()<78. or town!=null and Vector2(p.x-town.center.x,p.z-town.center.z).length()<92.
 func left(): return land().actors.filter(func(e): return not e.dead and not e.person).size()
 
 # Dead things drift to the top.
@@ -1534,6 +1544,7 @@ func inside(p): return absf(p.x-SELL.x)<WIDE and absf(p.z-SELL.z)<WIDE
 
 func sell(e):
  sold+=1
+ if e.has("bounty"): town.over()
  if e.has("nid"): wire().spread("sold",[e.nid])
  vanish(e)
  wire().pay(PRICE[e.kind],"%s SOLD   /   +$%d"%[land().haul.NAMES[e.kind],PRICE[e.kind]])
@@ -2104,6 +2115,8 @@ func build():
 func begin():
  super()
  wild=preload("res://systems/lowwild.gd").new(ctx)
+ town=preload("res://systems/lowtown.gd").new(ctx)
+ town.start()
  wild.start()
  thick=[.4,.7,1.,1.35][land().lights.step]
  ctx.earned=0
@@ -2145,6 +2158,7 @@ func tick(dt):
   chunk_time=.05
   stream()
  wild.tick(dt)
+ town.tick(dt)
  sun_to_all()
  burn()
  grass_mat.set_shader_parameter("who",ctx.origin)
@@ -2176,12 +2190,17 @@ func carry(dt):
  if land().looks.open: return true
  return ctx.porch.camera(dt)
 
-func press(k): return press_ladder(k)
-func snapshot(): return [clock]
-func receive(s): if absf(s[0]-clock)>1.: clock=s[0]
+func press(k): return town.press(k) or press_ladder(k)
+func snapshot(): return [clock,town.state()]
+func receive(s):
+ if absf(s[0]-clock)>1.: clock=s[0]
+ if s.size()>1: town.receive(s[1])
 
 # Guests ask for the trucks as well.
-func asked(_from,what,_a): if what=="trucks": bring_trucks()
+func asked(_from,what,_a):
+ if what=="trucks": bring_trucks()
+ else: town.asked(what)
+func ping(body,at,s): return (not s.has("ghost") and town.ping(body)) or super(body,at,s)
 func bring_trucks():
  var T=land().trucks
  for i in T.trucks.size():
@@ -2207,6 +2226,7 @@ func hud():
  ctx.txt(190,73,hour(),15,ctx.WHITE,92,HORIZONTAL_ALIGNMENT_RIGHT)
  if land().haul.hold: point_at(Vector3(SELL.x,soil(SELL)+.8,SELL.z),"SELL")
  hint_ladder()
+ town.hud()
  ctx.porch.home_hud()
 
 # A click on the field map puts you there, with the truck if you are at its wheel.

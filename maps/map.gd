@@ -113,8 +113,14 @@ func deck(p):
  var y=-INF
  for d in deck_near.get(Vector2i(floori(p.x/16.),floori(p.z/16.)),[]):
   var l=d[0]*Vector3(p.x,0,p.z)
-  if absf(l.x)<d[1].x and absf(l.z)<d[1].y and p.y>d[2]-.45: y=maxf(y,d[2])
+  if absf(l.x)<d[1].x and absf(l.z)<d[1].y and p.y>deck_y(d,l)-.45: y=maxf(y,deck_y(d,l))
  return y
+
+# A flight of stairs is a floor whose two ends, along z, lie at different heights.
+func deck_y(d,l): return d[2] if d.size()<4 else lerpf(d[2],d[3],clampf(l.z/d[1].y*.5+.5,0.,1.))
+func add_ramp(at,yaw,half_size,y0,y1):
+ add_deck(at,yaw,half_size,y0)
+ decks.back().append(y1)
 
 func add_deck(at,yaw,half_size,y):
  var d=[Transform3D(Basis(Vector3.UP,yaw),Vector3(at.x,0,at.z)).affine_inverse(),half_size,y]
