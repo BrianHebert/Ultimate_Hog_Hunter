@@ -178,6 +178,15 @@ func input(e):
   if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_O,KEY_ESCAPE,KEY_F]: g.lowland.looks.toggle()
   return true
  if sheet!="": return sheet_input(e)
+ var kit=g.lowland.kit
+ if kit.map_open:
+  if e is InputEventMouseButton:
+   if e.pressed and e.button_index==MOUSE_BUTTON_LEFT: lodge().travel(e.position)
+   return true
+  if e is InputEventMouseMotion: return true
+  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
+   kit.map_open=false
+   return true
  if e is InputEventKey and e.pressed and not e.echo:
   match e.keycode:
    KEY_ESCAPE:

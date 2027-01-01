@@ -522,6 +522,8 @@ func many(mesh,rows,mat):
 
 func finish(id,out):
  var key=id[1]
+ # Made on the spot after a jump while a helper was still at it.
+ if {"grow":leaves,"harden":solid,"mow":turf,"pave":tarmac,"plant":woods}[id[0]].has(key): return
  match id[0]:
   "grow":
    var root=Node3D.new()
@@ -596,13 +598,13 @@ func wanted():
 func stream(now=false):
  var e=chunk_of(ctx.cam.global_position if not now else ctx.origin)
  if now:
-  prepare()
+  if plain.is_empty(): prepare()
   eye_chunk=e
-  for k in around(e,2): finish(["grow",k],grow(k))
+  for k in around(e,2): if not leaves.has(k): finish(["grow",k],grow(k))
   for k in around(e,1):
-   finish(["harden",k],harden(k))
-   finish(["mow",k],mow(k))
-   finish(["pave",k],pave(k))
+   if not solid.has(k): finish(["harden",k],harden(k))
+   if not turf.has(k): finish(["mow",k],mow(k))
+   if not tarmac.has(k): finish(["pave",k],pave(k))
  gate.lock()
  var ready=made.slice(0,2)
  made=made.slice(2)
@@ -1281,6 +1283,7 @@ func tick(dt):
  pvp=ctx.party.active
  rescue=pvp
  follow_eye()
+ map_cursor()
  chunk_time-=dt
  if chunk_time<=0.:
   chunk_time=.05
@@ -1338,6 +1341,49 @@ func hud():
  if land().haul.hold: point_at(Vector3(SELL.x,soil(SELL)+.8,SELL.z),"SELL")
  hint_ladder()
  ctx.porch.home_hud()
+
+# A click on the field map puts you there, with the truck if you are at its wheel.
+var map_was=false
+func map_cursor():
+ var on=land().kit.map_open
+ if on==map_was: return
+ map_was=on
+ if ctx.porch.sheet=="" and not land().looks.open: Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
+
+func travel(at):
+ var q=(at-Vector2(425,105))/430.
+ if q.x<0. or q.y<0. or q.x>1. or q.y>1.: return
+ var T=land().trucks
+ if land().down>0. or land().puppet or climbing>0. or wire().helping>0.: return
+ if T.me and T.seat!=1 or T.bed or T.carried:
+  ctx.say("GET OUT FIRST   /   OR TAKE THE WHEEL",1.6)
+  return
+ var p=Vector3(q.x*HALF*2.-HALF-OFF.x,0,q.y*HALF*2.-HALF-OFF.y)
+ var back=rim(p,0.)
+ if back: p=back[0]
+ if T.me:
+  if T.me.air or T.me.over: return
+  if soil(p)<WATER-.6 and on_bridge(p)==-INF or steepness(p).length()>.5:
+   ctx.say("THE TRUCK CAN'T STAND THERE",1.6)
+   return
+ if land().haul.hold: land().haul.let_go()
+ ctx.origin=Vector3(p.x,height(p),p.z)
+ ctx.speed=Vector3.ZERO
+ ctx.vertical=0.
+ stream(true)
+ p=land().slide(p,1.9 if T.me else .5)
+ p.y=maxf(height(p),WATER-SWIM)
+ ctx.origin=p
+ if T.me:
+  var t=T.me
+  t.speed=0.
+  t.slip=0.
+  t.spin=0.
+  t.core.reset()
+  t.root.transform=Transform3D(Basis(Vector3.UP,t.heading),p+Vector3.UP*.05)
+  T.follow_pad(t)
+ land().kit.map_open=false
+ ctx.sound.own("page")
 
 # The field map: the whole country from above.
 func chart(): return store.chart

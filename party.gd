@@ -550,7 +550,7 @@ func occupied(_kind,_side): return false
 func relay(_kind,_args=[]): pass
 
 func mouse_down(button):
- return g.porch.sheet=="" and not overlay and not suppress_fire and not (active and loading) and Input.is_mouse_button_pressed(button)
+ return g.porch.sheet=="" and not (at_home() and g.lowland.kit.map_open) and not overlay and not suppress_fire and not (active and loading) and Input.is_mouse_button_pressed(button)
 
 func set_overlay(value):
  overlay=value

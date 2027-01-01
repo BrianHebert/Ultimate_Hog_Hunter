@@ -491,3 +491,4 @@ func draw_map():
  ctx.txt(o.x+60,o.y+size+24,"TRUCK",13,Color("e0665c"))
  ctx.txt(o.x+140,o.y+size+24,"HOGS %d"%left,13,Color("ffb060"))
  ctx.txt(o.x+size-70,o.y+size+24,"M   CLOSE",13,ctx.WHITE)
+ if M.home: ctx.txt(o.x,o.y+size+46,"CLICK ANYWHERE TO GO THERE",13,ctx.GOLD)
