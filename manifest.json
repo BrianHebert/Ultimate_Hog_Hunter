@@ -1,7 +1,7 @@
 {
-"build": 55,
-"at": "3a040b2c8f56b3fbfaaa926995f224b3a91cf8ab",
-"note": "The map is an island with new mountains, a new dam and six towns",
+"build": 56,
+"at": "254037d17bed3c338d5a0e2ad20dbfe93e59abf7",
+"note": "Dry Gulch: go inside every building, townsfolk, bounties",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -71,6 +71,10 @@
 "a9834f5434cf37f6a499242bd10bb47bd61823cef12af113b9655dcd22281baa",
 16451
 ],
+"audio/piano.bin": [
+"691f37984c0783b08e0f63c81f6a58e55164d272b975c6f2d72b607a887ea92d",
+2462756
+],
 "audio/sounds.bin": [
 "fe126764d580ef159e18b7b5eeab05a9d5c2b28454fd95b4cbc8a6955180b37d",
 24177990
@@ -80,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"4c82a221b575ce7fe118b2e8cdf0764bf4ef570a3017e80b6d3438af9095f376",
+"2a57042a43991d2ca310938e6802d7283954e38c825a548c4bee89c45238b43b",
 3
 ],
 "craft.gd": [
@@ -108,8 +112,8 @@
 948
 ],
 "low_wire.gd": [
-"155dcf4829d6915fd0790748ad7045e92d26bc67c45853af553062ea8aa7860f",
-36682
+"7c1269c231ba42c396d2456b39f522d2b422b98d56f8ef111baca9d9c3ab441a",
+36754
 ],
 "main.tscn": [
 "0d6a9078eace9c099c7949051dac5b3d7fd036b56a07077c73231270303bd1dd",
@@ -140,8 +144,8 @@
 11057
 ],
 "maps/map.gd": [
-"eaf1d3a67ea30a20c1ea6df73a19aa64cc130d6b1f79ba85bebd37eddc052e42",
-12339
+"0b64b63d48f4800fcd58e075a754d3ea96ab760bafe1f7a9a5ae86653d9b9a0f",
+12629
 ],
 "maps/paved.gd": [
 "042bf597d8fb0ab8da5aea098f4140e9f095fcfb02c958b170b3d54f6cd20064",
@@ -160,8 +164,8 @@
 4232
 ],
 "maps/world.gd": [
-"d3ef69bf3eb7f9e0504b3c8aefc2fba0095c4814539846b0fa06f55318b1a908",
-91031
+"3db7be45380490dfac6f41a9cdec63fed42cfeaec1037551c3756d787a434620",
+92014
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -176,19 +180,19 @@
 8880212
 ],
 "models/wild.bin": [
-"e348563368b7d003774132f45da39a74efc9998db7ef102ce8fceaae9685fa15",
-3888685
+"1677df4703782e38fc6ef92dd359bd6285df8ba848c8ce537e3b2e3d8d2b21cb",
+4399725
 ],
 "models/world.bin": [
-"642d551ff0920539f4421b9e88106b5fadf86688f6552578bcba0514689cad5a",
-5362599
+"5115595114adefef67d086dbf5e3ef25bb085ccbfb4f55788e58d8b76e7f1f35",
+5367409
 ],
 "night_vision.gd": [
 "d143d3c99fed6be93eec8e2bdd6c80dfb07c0a669bdae523b5912f2f088cf2c0",
 14675
 ],
 "party.gd": [
-"4316bac484d084b7a897a20fc1dd144f0cd4d819fd5d99c9e6a1d153de16d061",
+"e3978e810ed2b802d7d7b54145c12ede2dfddb94a49c28d5d032c6352b0cc1cb",
 19774
 ],
 "porch_session.gd": [
@@ -340,8 +344,8 @@
 19066
 ],
 "systems/lowland.gd": [
-"8601c6a725f300980fc3c81f64af1fa627873496e13ae1d7e2405362769b6b72",
-92614
+"d4ffd1f5cde60afbc6bb9db17386965400b14d4e5fe1e320f52a853991addb5b",
+92708
 ],
 "systems/lowlight.gd": [
 "190c2bfb08aefda1a5cbc7f6601d61e90dda9fd572d9a661e854b5a783a29e0c",
@@ -358,6 +362,10 @@
 "systems/lowmirror.gd": [
 "3d6e49a8a77cc5e6ba068257c606eb00239f7d13ba21b44f57252160e42dd645",
 5370
+],
+"systems/lowtown.gd": [
+"1e7770bc6ae7598567ac8319f2dfa13243f87f5117c29085ad40e357ff453d4c",
+20340
 ],
 "systems/lowtruck.gd": [
 "47e9edd5e221f2c5147b1fea8a8e48e6f3e32b88903e5a70e0f63aca834ed026",
