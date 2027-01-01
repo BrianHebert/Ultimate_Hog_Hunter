@@ -250,18 +250,18 @@ func grid(inner):
 # The same picture for the field map, with water and roads drawn in.
 func field_map(from):
  var out=from.duplicate()
- out.resize(1024,1024,Image.INTERPOLATE_LANCZOS)
+ out.resize(2048,2048,Image.INTERPOLATE_CUBIC)
  var ink=func(line,wide,color):
   for i in line.size()-1:
    var a=Vector2(line[i][0],line[i][1])
    var b=Vector2(line[i+1][0],line[i+1][1])
-   var n=int(a.distance_to(b)/6.)+1
+   var n=int(a.distance_to(b)/4.)+1
    for k in n:
-    var q=(a.lerp(b,float(k)/n)+Vector2(HALF,HALF))/8.
+    var q=(a.lerp(b,float(k)/n)+Vector2(HALF,HALF))/4.
     out.fill_rect(Rect2i(int(q.x)-wide/2,int(q.y)-wide/2,wide,wide),color)
- ink.call(info.river,4,Color("4f8794"))
- ink.call(info.creek,3,Color("4f8794"))
- for k in info.roads: ink.call(info.roads[k],4 if info.wide[k][1]>0 else (3 if info.wide[k][0]>1.5 else 2),Color("3e4046") if info.wide[k][1]>0 else Color("d9b98a"))
+ ink.call(info.river,7,Color("4f8794"))
+ ink.call(info.creek,5,Color("4f8794"))
+ for k in info.roads: ink.call(info.roads[k],6 if info.wide[k][1]>0 else (5 if info.wide[k][0]>1.5 else 3),Color("3e4046") if info.wide[k][1]>0 else Color("d9b98a"))
  return out
 
 func draw_ground():
@@ -1348,11 +1348,16 @@ func map_cursor():
  var on=land().kit.map_open
  if on==map_was: return
  map_was=on
+ # Zoomed in it opens where you are.
+ if on and map_zoom>1.:
+  look_at_map=spot_on(ctx.origin)
+  frame_map()
  if ctx.porch.sheet=="" and not land().looks.open: Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
 func travel(at):
  var q=(at-Vector2(425,105))/430.
  if q.x<0. or q.y<0. or q.x>1. or q.y>1.: return
+ q=look_at_map+(q-Vector2(.5,.5))/map_zoom
  var T=land().trucks
  if land().down>0. or land().puppet or climbing>0. or wire().helping>0.: return
  if T.me and T.seat!=1 or T.bed or T.carried:
@@ -1387,4 +1392,25 @@ func travel(at):
 
 # The field map: the whole country from above.
 func chart(): return store.chart
-func on_chart(p): return Vector2(p.x+OFF.x+HALF,p.z+OFF.y+HALF)/(HALF*2.)
+func spot_on(p): return Vector2(p.x+OFF.x+HALF,p.z+OFF.y+HALF)/(HALF*2.)
+func on_chart(p): return (spot_on(p)-look_at_map)*map_zoom+Vector2(.5,.5)
+
+# The wheel zooms on whatever is under the cursor, holding the right button drags.
+const CLOSEST=12.
+var map_zoom=1.
+var look_at_map=Vector2(.5,.5)
+func frame_map():
+ var h=.5/map_zoom
+ look_at_map=look_at_map.clamp(Vector2(h,h),Vector2(1.-h,1.-h))
+func view_of_map(): return Rect2(look_at_map-Vector2(.5,.5)/map_zoom,Vector2.ONE/map_zoom)
+
+func zoom_map(at,by):
+ var q=((at-Vector2(425,105))/430.).clamp(Vector2.ZERO,Vector2.ONE)-Vector2(.5,.5)
+ var under=look_at_map+q/map_zoom
+ map_zoom=clampf(map_zoom*by,1.,CLOSEST)
+ look_at_map=under-q/map_zoom
+ frame_map()
+
+func drag_map(by):
+ look_at_map-=by/430./map_zoom
+ frame_map()

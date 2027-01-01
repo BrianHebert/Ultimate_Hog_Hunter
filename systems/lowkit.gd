@@ -463,27 +463,34 @@ func draw_map():
  # A chunky orange field unit around the picture.
  ui.draw_rect(Rect2(o-Vector2(26,44),Vector2(size+52,size+116)),Color("d79a2e"))
  ui.draw_rect(Rect2(o-Vector2(14,32),Vector2(size+28,size+92)),Color("22282a"))
- ui.draw_texture_rect(chart,Rect2(o,Vector2(size,size)),false)
+ if M.home:
+  var v=M.view_of_map()
+  var wide=Vector2(chart.get_size())
+  ui.draw_texture_rect_region(chart,Rect2(o,Vector2(size,size)),Rect2(v.position*wide,v.size*wide))
+ else: ui.draw_texture_rect(chart,Rect2(o,Vector2(size,size)),false)
+ # Zoomed in, much of it lies outside the frame.
+ var shown=func(q): return not M.home or Rect2(o,Vector2(size,size)).has_point(q)
  var where=func(p): return o+M.on_chart(p)*size if M.home else o+Vector2(size,size)*.5+Vector2(p.x,p.z)*size/(int(M.edge)+4.)*.5
  for row in M.places():
   var q=where.call(row[1])
+  if not shown.call(q): continue
   ui.draw_circle(q,3.,ctx.WHITE)
   if M.home and q.x>o.x+size-60.: ctx.txt(q.x-87,q.y+5,row[0],12,ctx.WHITE,80,HORIZONTAL_ALIGNMENT_RIGHT)
   else: ctx.txt(q.x+7,q.y+5,row[0],12,ctx.WHITE)
  for t in land().trucks.trucks:
-  if not t.wrecked: ui.draw_rect(Rect2(where.call(t.root.position)-Vector2(4,4),Vector2(8,8)),Color("c8443a"))
+  if not t.wrecked and shown.call(where.call(t.root.position)): ui.draw_rect(Rect2(where.call(t.root.position)-Vector2(4,4),Vector2(8,8)),Color("c8443a"))
  if fmod(ctx.elapsed,1.6)<1.25:
   for e in land().actors:
-   if e.dead or e.person: continue
+   if e.dead or e.person or not shown.call(where.call(e.p)): continue
    ui.draw_circle(where.call(e.p),{"forager":2.6,"pack":3.4,"titan":5.5}[e.kind],{"forager":Color("ffe3a3"),"pack":Color("ff9a3d"),"titan":Color("ff3b28")}[e.kind])
  if ctx.party.active:
   for id in ctx.party.wire.mates:
    var m=ctx.party.wire.mates[id]
-   if m.has("view"): ui.draw_circle(where.call(m.view.origin),4.5,Color(ctx.party.wire.tint(id)))
+   if m.has("view") and shown.call(where.call(m.view.origin)): ui.draw_circle(where.call(m.view.origin),4.5,Color(ctx.party.wire.tint(id)))
  var me=where.call(ctx.origin)
  var f=Vector2(-sin(ctx.yaw),-cos(ctx.yaw))
  var s=Vector2(-f.y,f.x)
- ui.draw_colored_polygon(PackedVector2Array([me+f*11,me-f*7+s*7,me-f*3,me-f*7-s*7]),ctx.MINT)
+ if shown.call(me): ui.draw_colored_polygon(PackedVector2Array([me+f*11,me-f*7+s*7,me-f*3,me-f*7-s*7]),ctx.MINT)
  land().map.notes(o,size)
  var left=land().map.left()
  ctx.txt(o.x,o.y-10,M.title,15,ctx.GOLD)
@@ -491,4 +498,4 @@ func draw_map():
  ctx.txt(o.x+60,o.y+size+24,"TRUCK",13,Color("e0665c"))
  ctx.txt(o.x+140,o.y+size+24,"HOGS %d"%left,13,Color("ffb060"))
  ctx.txt(o.x+size-70,o.y+size+24,"M   CLOSE",13,ctx.WHITE)
- if M.home: ctx.txt(o.x,o.y+size+46,"CLICK ANYWHERE TO GO THERE",13,ctx.GOLD)
+ if M.home: ctx.txt(o.x,o.y+size+46,"CLICK   GO THERE      WHEEL   ZOOM      RIGHT DRAG   MOVE THE MAP",13,ctx.GOLD)

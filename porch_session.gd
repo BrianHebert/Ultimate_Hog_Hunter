@@ -182,8 +182,15 @@ func input(e):
  if kit.map_open:
   if e is InputEventMouseButton:
    if e.pressed and e.button_index==MOUSE_BUTTON_LEFT: lodge().travel(e.position)
+   elif e.pressed and e.button_index==MOUSE_BUTTON_WHEEL_UP: lodge().zoom_map(e.position,1.25)
+   elif e.pressed and e.button_index==MOUSE_BUTTON_WHEEL_DOWN: lodge().zoom_map(e.position,.8)
    return true
-  if e is InputEventMouseMotion: return true
+  if e is InputEventMouseMotion:
+   if e.button_mask&(MOUSE_BUTTON_MASK_RIGHT|MOUSE_BUTTON_MASK_MIDDLE): lodge().drag_map(e.relative)
+   return true
+  if e is InputEventKey and e.pressed and e.keycode in [KEY_EQUAL,KEY_KP_ADD,KEY_MINUS,KEY_KP_SUBTRACT]:
+   lodge().zoom_map(Vector2(640,320),1.25 if e.keycode in [KEY_EQUAL,KEY_KP_ADD] else .8)
+   return true
   if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
    kit.map_open=false
    return true
