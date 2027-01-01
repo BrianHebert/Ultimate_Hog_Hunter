@@ -126,7 +126,7 @@ func install():
    return fail("THE DOWNLOAD FAILED. NOTHING WAS CHANGED")
   got+=news.files[p][1]
   share=got/size
- if g.party.peer!=null or g.mode!="menu":
+ if g.party.peer!=null or not g.porch.home():
   state="ready"
   text="LEAVE THE LOBBY FIRST"
   return
