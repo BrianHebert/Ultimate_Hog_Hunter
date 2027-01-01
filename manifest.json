@@ -1,7 +1,7 @@
 {
-"build": 41,
-"at": "fc0e8288f40a5013a17aa83ba9876e85553e6052",
-"note": "The update button is here",
+"build": 42,
+"at": "7dc2cebcbcc07cee7b31e14fb9ba0e85d889bfc4",
+"note": "F is the interact button now",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -80,7 +80,7 @@
 10396
 ],
 "build.txt": [
-"040316eca5e77dbb2212c1efe8b81cb23bc67ce0ac8cb5c9d902d98bd45ddfa1",
+"084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0",
 3
 ],
 "craft.gd": [
@@ -92,11 +92,11 @@
 8933
 ],
 "field_menu.gd": [
-"bba79879192fc45d43be75413bb55501e7ebfc59f05ec32dd05ac079019d25e8",
+"9b5676d588944eb77df91b294c80a2f3b0140a32a31d20d6b04d83a4cb3407c9",
 10808
 ],
 "game.gd": [
-"448c3d26a16cd757d8c969ba81dad7b0a152e4de0922994e44614aed163f4b76",
+"8917bacbfef3e6714785c645daa018cb2e38a8d704e13ee41e2aab4555fffb9a",
 27982
 ],
 "looks/low_day.tres": [
@@ -108,7 +108,7 @@
 948
 ],
 "low_wire.gd": [
-"793b3ad1ea6cfd123e3d89f3468250827eca8dcf59f183cca97d1d2ad6a9c42b",
+"558499ff9c9bf38f993a10268c8ce07e23a199f2ceea5f1b6177a09f37d20109",
 34771
 ],
 "main.tscn": [
@@ -120,7 +120,7 @@
 5279
 ],
 "maps/chase.gd": [
-"a19f927956c4fae1f03c3d0647550a9569bd18dccc608d18cf5726a7896aeb60",
+"4090b5aba6727d9067663876279cbdb1673c8b6d2787b04f79c1e4a3073116c8",
 57837
 ],
 "maps/city.gd": [
@@ -128,11 +128,11 @@
 14350
 ],
 "maps/farm.gd": [
-"d2063c70e4eebc31b8bd3a86cabecc71853c3a9e792e0912e31d7cde8c825377",
+"9e9d2b8af3877a53b77e04e0341afd83dd4cd552a8dc64a7550d6b2035ee1553",
 15790
 ],
 "maps/hunt.gd": [
-"7b0a96aa19ba7dedb5d25d53720ee5a21301400d03b132907ca86b7919ae624f",
+"f8060deec7374fb8397e0c0bf00844bd626e221425df0f509f541e0eace8f4eb",
 8135
 ],
 "maps/lodge.gd": [
@@ -140,7 +140,7 @@
 10777
 ],
 "maps/map.gd": [
-"66b4bc877bbeae821460c14584e201af7d07907e8a28137ca1087199fc88b24d",
+"fb705fa02469277731a4b7b2a1656e286f2430d4694bd9cf356a35dd59e36647",
 11562
 ],
 "maps/paved.gd": [
@@ -180,7 +180,7 @@
 18437
 ],
 "porch_session.gd": [
-"ce252b01ccee9acc564420eeebfe5ef850a2369d02107b474b49e792b743fcb9",
+"b210769fd7bae1672daa554c572da0154b783c2e089d0e9771b5ee5bc4a8bd7f",
 16137
 ],
 "project.godot": [
@@ -204,7 +204,7 @@
 15397
 ],
 "systems/arena.gd": [
-"90a586f2a8a1c581ab34fed472f906d01dc703117c2b84b6a038e722c02cb22a",
+"2c755e0f7df9ead73dc43c7b45cacd98ec9f701576c443a0e4f861c0f0895801",
 7899
 ],
 "systems/cab.gd": [
@@ -232,7 +232,7 @@
 40057
 ],
 "systems/farm_box.gd": [
-"67d727ac79a955fbf3d69145b52ee055673fb29fb634b3fcb5c9ce1c1f141dca",
+"249612e21667c6387d6b356e43441dc2259c827b3be2db5dab406cf71551fc0f",
 7515
 ],
 "systems/farm_box_impact.gd": [
@@ -240,7 +240,7 @@
 2213
 ],
 "systems/farm_crossings.gd": [
-"53604244fd7f90e33961125a6841479d6542ceaf10b90370be495c63b9b090e9",
+"d7426b9b5ecd0ce009ffae442c44aeeace416b3321a6a52b99ed50238ed4bbb6",
 7704
 ],
 "systems/farm_job_art.gd": [
@@ -256,11 +256,11 @@
 3510
 ],
 "systems/farm_run.gd": [
-"be6c6d374c2209865809d52d525cd9ac69d2fe6bf3abd294c4280188e2213b7a",
+"5513dc9141d9fab5a7d13b87cdce3adb46db300e7bf591c4e428623333115925",
 17498
 ],
 "systems/farm_stations.gd": [
-"aa38fe87162b6cb648102047d6e1916ab8566bc60dacfff38f245c58c1162e6e",
+"df391d4367476ff769de583d94a80db491e1d73666fb00dce9af24c7a888b815",
 4687
 ],
 "systems/gunmen.gd": [
@@ -276,7 +276,7 @@
 40493
 ],
 "systems/horde.gd": [
-"437ef20bde5094ab68e8674f983930a748fa52308c6960ebfd2b2493997a7299",
+"c7074c3543e08f1d8412c1657d2e7d488bda18406c7de77b6b142c48ae95a4d3",
 14129
 ],
 "systems/light_look.gd": [
@@ -292,11 +292,11 @@
 14335
 ],
 "systems/lowbench.gd": [
-"4c523048df21877a37fca9f66a841f537840548a5fa74aa11bafa1835f045b74",
+"79287a398972acb477ea5211e822897486885d4e8feab10f803ab15fd0d47381",
 14557
 ],
 "systems/lowboard.gd": [
-"406a77b3efef469fc47dd20902df653d016bb2cfb847e5b5b098834e341ea6e3",
+"be1f45f27adb8253353694e1e14e1fe1ff7430c714bddb33ca4b07c769f01a8c",
 3858
 ],
 "systems/lowbody.gd": [
@@ -316,11 +316,11 @@
 43761
 ],
 "systems/lowharvest.gd": [
-"4ae9d5dc0c7f2652b316bf59de0bc42f8396a4a892c67aef7e0b91b83e8fd3c5",
+"dcf0c65de87bf6828ab6b69c4f4654356e62eb52996eff7d2d9a18d5f4f50a3a",
 32593
 ],
 "systems/lowhaul.gd": [
-"aee749d845857642c5797917f9a95ace086ce49909ca4be1d35c3a14542328bd",
+"261d7d3e138eba27c37c63e244104cd280eaf7de86a5192c81f9e5ce7e48ac58",
 27275
 ],
 "systems/lowkit.gd": [
@@ -328,15 +328,15 @@
 18102
 ],
 "systems/lowland.gd": [
-"49fbea88948f855e1dff89f34ffdf8c96205d1011ce4e52b0db7e10856e603fe",
-82413
+"5d2463eed958e639d7a53d2f8c3226cebfae16ae863b35d6348603f7ecc3776e",
+82450
 ],
 "systems/lowlight.gd": [
 "63f1183b779d4ea15ae5d0e696906fcb1a01bd8470454d129665f0f0a2e0b1e5",
 24591
 ],
 "systems/lowlimbs.gd": [
-"75a2a14520c7db8178f6037ab003adf8806c74a893635d2279c54e779fea9a0a",
+"0d0063b17125c381df262d9b9008af954e037e16cd678f2093c5e119775a48ef",
 23383
 ],
 "systems/lowlook.gd": [
@@ -348,7 +348,7 @@
 5370
 ],
 "systems/lowtruck.gd": [
-"da1d3a4cc06e60139b6e9934c600018a8dd096836b4c31b5ec35f203c1cdd716",
+"f4593c281ad152d50320ec525f8b5b20ba0a6005142ef8cda5e9bcb8c8e8d243",
 77303
 ],
 "systems/models.gd": [
@@ -376,7 +376,7 @@
 8756
 ],
 "systems/repairs.gd": [
-"28590fc6fd85ff494c2c406301c72098820db7dfe39abe669f94f33a4c39434e",
+"5d2ca744bef8ed6a2e4a9e47fbc846321dad7d6a03c251e4cc2aa9cba0ffb237",
 22249
 ],
 "systems/roll_contacts.gd": [
@@ -412,7 +412,7 @@
 8036
 ],
 "systems/turrets.gd": [
-"d5c1ca573a3af65d0eb097dc2b125b8beba67f261c38485faf34c0bcff2f8307",
+"923a3bdfac737f03b0a243a4100e799720994d4d6cedb633cf210b1719538611",
 17426
 ],
 "systems/utilities.gd": [
@@ -420,7 +420,7 @@
 21457
 ],
 "systems/vehicles.gd": [
-"73d5a786fdee46e314e8b8f8f9eeacdaf48f61bad190218f53db4dab53b7b7b3",
+"acffb0717747c7c88630d7b40670e57426f1fa862c65aabb41ed24eba6406b4e",
 38503
 ],
 "tumble_rig.gd": [
