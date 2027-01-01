@@ -1,7 +1,7 @@
 {
-"build": 49,
-"at": "7a7102e26ab01444c108fc105adb35945fcdf64c",
-"note": "Porter City with curved streets",
+"build": 50,
+"at": "69e5cb06c9c3eb2281136f1868888265b506a069",
+"note": "Smaller, denser and alive",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -80,7 +80,7 @@
 10396
 ],
 "build.txt": [
-"0e17daca5f3e175f448bacace3bc0da47d0655a74c8dd0dc497a3afbdad95f1f",
+"1a6562590ef19d1045d06c4055742d38288e9e6dcd71ccde5cee80f1d5a774eb",
 2
 ],
 "craft.gd": [
@@ -160,8 +160,8 @@
 4232
 ],
 "maps/world.gd": [
-"ad0bc437bc6f1fd009d812b2c5a4bb47a352f7693dd3c96e5f7fd3ee09059806",
-66521
+"e57da3e064920f6d91190c89c607af6be190334ded3290f11a64c0d1f362ca28",
+78583
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -176,19 +176,19 @@
 8880212
 ],
 "models/wild.bin": [
-"9871c09981f9df36dc1a0aaba1ecd01b068913561963fc742d590a2cf5aa89e1",
-811920
+"50de2ae2db6266828fdb379a8c99d3dcf56c084b2e8da6d5f85e4f7e027c53ce",
+859448
 ],
 "models/world.bin": [
-"14e1c0139b3322ad11caae864ca83bdf52c8ffcbd7b34026be29e4a24e64a5df",
-10256086
+"438d106b7302afa44bd4d58a47d1ff1488ff9cb025af1addd102a768b932966c",
+5988862
 ],
 "night_vision.gd": [
 "d143d3c99fed6be93eec8e2bdd6c80dfb07c0a669bdae523b5912f2f088cf2c0",
 14675
 ],
 "party.gd": [
-"f1d45c277c12c71c114696502f422941053f93b429d16f0d87a31d8a62b91c0e",
+"fa874becf44f3a8c13d24c95d6ae4e961196200f08f16891890d755dab73cd7d",
 19637
 ],
 "porch_session.gd": [
@@ -340,8 +340,8 @@
 19066
 ],
 "systems/lowland.gd": [
-"a9ff44f03c52d817f2020c227c9e197b31cd30451bfd9aa1d82fdc8e6c9288d0",
-82913
+"26e6c14d3de86ffa577daaedff1329b089d14beec4dee889d7ea6ff71ad1a243",
+83294
 ],
 "systems/lowlight.gd": [
 "2d3ae53c7044ec6a0c9bfe27db59ea2d3ec394cb529deadcbc5768821eb46fe5",
@@ -362,6 +362,10 @@
 "systems/lowtruck.gd": [
 "8626f018bba53dd1448bc0b2118ce9ecb86a7fceb6047842e0d0dfabe2625866",
 77773
+],
+"systems/lowwild.gd": [
+"9376c3306caf9092f5b73601d588ad39e7c2b958954f7b39cc5f8e70e098ef3d",
+5112
 ],
 "systems/models.gd": [
 "68d500dd5f1b4811adf58dfb9cf84e40db6932f1e6eda61afdcce1ae3b861753",
