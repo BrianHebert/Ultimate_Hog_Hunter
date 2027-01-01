@@ -523,7 +523,7 @@ func paint():
  put(bounce,"light_energy",mix("ground_energy",t)*maxf(height,.2))
  put(bounce,"visible",true)
  put(e,"fog_light_color",mix("air_color",t).lerp(Color("d9795a"),(1.-height)*.4*(1.-t)))
- put(e,"fog_density",mix("distance_haze",t))
+ put(e,"fog_density",mix("distance_haze",t)*land().map.clear_air())
  put(e,"fog_aerial_perspective",mix("sky_in_haze",t))
  put(e,"volumetric_fog_density",mix("volume_haze",t))
  put(e,"volumetric_fog_albedo",mix("volume_color",t))
@@ -560,6 +560,9 @@ func paint():
   put(cloud_mat,"far",rgb(mix("horizon",t)))
   put(cloud_mat,"toward",ctx.sun.global_basis.z)
   clouds.rotation.y=ctx.elapsed*.0016
+  if land().map.home:
+   clouds.scale=Vector3.ONE*7.
+   clouds.position=Vector3(ctx.cam.global_position.x,30.,ctx.cam.global_position.z)
  for m in [land().skin,land().near_skin,land().living]: put(m,"cover",.6*height*(1.-t))
  var cars=land().trucks
  dash.visible=t>.3 and cars.me!=null and cars.seat!=0

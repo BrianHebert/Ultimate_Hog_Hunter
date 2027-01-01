@@ -453,8 +453,9 @@ func survey():
  chart=ImageTexture.create_from_image(image)
 
 func draw_map():
- if chart==null: survey()
  var M=land().map
+ if M.home: chart=M.chart()
+ if chart==null: survey()
  var u=smoothstep(0.,1.,lift)
  var size=430.
  var o=Vector2(640.-size*.5,790.-u*685.)
@@ -463,17 +464,22 @@ func draw_map():
  ui.draw_rect(Rect2(o-Vector2(26,44),Vector2(size+52,size+116)),Color("d79a2e"))
  ui.draw_rect(Rect2(o-Vector2(14,32),Vector2(size+28,size+92)),Color("22282a"))
  ui.draw_texture_rect(chart,Rect2(o,Vector2(size,size)),false)
- var where=func(p): return o+Vector2(size,size)*.5+Vector2(p.x,p.z)*size/(int(M.edge)+4.)*.5
+ var where=func(p): return o+M.on_chart(p)*size if M.home else o+Vector2(size,size)*.5+Vector2(p.x,p.z)*size/(int(M.edge)+4.)*.5
  for row in M.places():
   var q=where.call(row[1])
   ui.draw_circle(q,3.,ctx.WHITE)
-  ctx.txt(q.x+7,q.y+5,row[0],12,ctx.WHITE)
+  if M.home and q.x>o.x+size-60.: ctx.txt(q.x-87,q.y+5,row[0],12,ctx.WHITE,80,HORIZONTAL_ALIGNMENT_RIGHT)
+  else: ctx.txt(q.x+7,q.y+5,row[0],12,ctx.WHITE)
  for t in land().trucks.trucks:
   if not t.wrecked: ui.draw_rect(Rect2(where.call(t.root.position)-Vector2(4,4),Vector2(8,8)),Color("c8443a"))
  if fmod(ctx.elapsed,1.6)<1.25:
   for e in land().actors:
    if e.dead or e.person: continue
    ui.draw_circle(where.call(e.p),{"forager":2.6,"pack":3.4,"titan":5.5}[e.kind],{"forager":Color("ffe3a3"),"pack":Color("ff9a3d"),"titan":Color("ff3b28")}[e.kind])
+ if ctx.party.active:
+  for id in ctx.party.wire.mates:
+   var m=ctx.party.wire.mates[id]
+   if m.has("view"): ui.draw_circle(where.call(m.view.origin),4.5,Color(ctx.party.wire.tint(id)))
  var me=where.call(ctx.origin)
  var f=Vector2(-sin(ctx.yaw),-cos(ctx.yaw))
  var s=Vector2(-f.y,f.x)

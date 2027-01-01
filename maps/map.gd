@@ -18,6 +18,8 @@ var respawns=true        # hogs come back and so do you
 var switchable=false     # J turns day into night
 var dark=false
 var hauling=false        # dead hogs stay, and can be carried
+var home=false           # the big world you load into: lodge and hunt in one
+var own_ground=false     # draws its own land and trees
 var hub=false            # the lodge: no guns, menus instead of a hunt
 var grass_near=620
 var grass=[Color("8fae58"),Color("86a552"),Color("98b45f")]
@@ -279,6 +281,14 @@ func lost_all():
  ctx.menu("NOBODY LEFT STANDING    /    $%d BANKED"%ctx.earned)
 
 func build(): pass
+func stop(): pass
+func porch(): return hub or home
+func indoors(_p): return false
+func hog_floor(p): return height(p)
+func clear_air(): return 1.
+func sheltered(_p): return false     # hogs leave you alone here
+func pads_at(_p): return []
+func trunks(_p,_far): return []
 func begin(): pass
 func tick(_dt): pass
 func hud(): hint_ladder()

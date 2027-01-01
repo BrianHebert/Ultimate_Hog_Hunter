@@ -88,6 +88,13 @@ func rail(x0,z0,x1,z1):
  land().pads.append([Vector2(c.x,c.z),h.length(),xf.affine_inverse(),xf,Vector2.ZERO,h])
 
 func build():
+ home_build()
+ yard_build()
+
+func stations(): return STATIONS
+func stop(): mirror.stop()
+
+func home_build():
  var L=land()
  var home=L.lights.fixed_part(L.piece("lodge",ctx.world))
  home.position=Vector3.ZERO
@@ -140,6 +147,9 @@ func build():
  for q in [[2.5,0,PI*.5],[-2.5,.3,PI*.5+.1],[0,2.6,0.]]: solid_prop("bench",pit+Vector3(q[0],0,q[1]),q[2],Vector2(.75,.17),.45,1.15)
  for q in [[-3.6,12.4,0.],[4.4,14.,PI],[9.6,12.6,PI]]: lamp_post(Vector3(q[0],0,q[1]),q[2])
  solid_prop("logs",Vector3(-11.4,0,4.),.3,Vector2(.7,.5),.8,1.25)
+
+func yard_build():
+ var L=land()
  solid_prop("sign",Vector3(3.4,0,20.),.6,null,0.,1.2)
  for i in 9: solid_prop("fence",Vector3(-22.+i*2.8,0,25.5+absf(i-4)*.0),0.,Vector2(1.3,.08),1.,1.05) if i not in [7,8] else null
  for i in 5: solid_prop("fence",Vector3(6.+i*2.8,0,25.5),0.,Vector2(1.3,.08),1.,1.05)
@@ -239,7 +249,7 @@ func clear_statue():
 func station():
  var best=""
  var score=.0
- for s in STATIONS:
+ for s in stations():
   var to=s[1]-ctx.origin
   if absf(to.y)>1.6: continue
   var d=Vector2(to.x,to.z).length()
