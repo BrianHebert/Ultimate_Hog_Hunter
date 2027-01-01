@@ -1,6 +1,6 @@
 {
-"build": 43,
-"at": "a9e985cf18e1ba805ae9a3f2e666d197dffc56ce",
+"build": 44,
+"at": "9acb5855504c9986ef3a6d18025c22dbe97a3e76",
 "note": "The big open world around the lodge",
 "files": {
 "Classic.tscn": [
@@ -80,7 +80,7 @@
 10396
 ],
 "build.txt": [
-"44cb730c420480a0477b505ae68af508fb90f96cf0ec54c6ad16949dd427f13a",
+"71ee45a3c0db9a9865f7313dd3372cf60dca6479d46261f3542eb9346e4a04d6",
 2
 ],
 "craft.gd": [
@@ -136,12 +136,12 @@
 8135
 ],
 "maps/lodge.gd": [
-"c76402ce312eb33ea3dfb7c45d94d59371b9413e60709892f590ddb18a7c9098",
-10777
+"bea17806a6fc71c2b67e0c44e00fcd73141706dd094f44f191205568ed4ba64a",
+10922
 ],
 "maps/map.gd": [
-"fb705fa02469277731a4b7b2a1656e286f2430d4694bd9cf356a35dd59e36647",
-11562
+"d421093b9b879f7e24f775b9a9d4fa4f76daf7c0d8b184c70bd6b75acaaea3be",
+11967
 ],
 "maps/paved.gd": [
 "042bf597d8fb0ab8da5aea098f4140e9f095fcfb02c958b170b3d54f6cd20064",
@@ -332,16 +332,16 @@
 27275
 ],
 "systems/lowkit.gd": [
-"a1fe1a09d27b5f975f8aae92ac9437eee5d7c983f2845131f575c51b06b3c417",
-18102
+"d27be3f425b662e865e8427550a0b9a3c8649477cb909cd05b657e3131f90637",
+18466
 ],
 "systems/lowland.gd": [
 "13bbe1ad38eb9e0dbde55db3a334b31ee173f9bf113db286376f9de963c0f5db",
 82719
 ],
 "systems/lowlight.gd": [
-"63f1183b779d4ea15ae5d0e696906fcb1a01bd8470454d129665f0f0a2e0b1e5",
-24591
+"2d3ae53c7044ec6a0c9bfe27db59ea2d3ec394cb529deadcbc5768821eb46fe5",
+24751
 ],
 "systems/lowlimbs.gd": [
 "0d0063b17125c381df262d9b9008af954e037e16cd678f2093c5e119775a48ef",
