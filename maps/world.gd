@@ -183,7 +183,9 @@ uniform vec3 paint[32];
 uniform vec2 snap; uniform float cell=4.; uniform float rim=64.; uniform vec2 eye;
 uniform float cover=0.; uniform vec4 inner=vec4(0.);
 const vec2 OFF=vec2(2400.,2392.);
-varying vec3 at;
+varying vec3 at;varying float sunny;
+uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
+float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
 float h(vec2 p){ivec2 i=clamp(ivec2(round((p+OFF+2816.)/4.)),ivec2(0),ivec2(1408));return texelFetch(tall,i,0).r-28.;}
 void vertex(){
@@ -195,7 +197,7 @@ void vertex(){
  else if(abs(g.y)>=rim-.1&&mod(abs(g.x)+.5,2.)>1.){y=(h(p+vec2(cell,0.))+h(p-vec2(cell,0.)))*.5;}
  else y=h(p);
  VERTEX=vec3(p.x,y,p.y);
- at=VERTEX;
+ at=VERTEX;sunny=behind(at);
  float d=max(cell,4.);
  NORMAL=normalize(vec3(h(p-vec2(d,0.))-h(p+vec2(d,0.)),2.*d,h(p-vec2(0.,d))-h(p+vec2(0.,d))));
 }
@@ -246,7 +248,7 @@ void fragment(){
  }
  vec3 d=texture(far,q/1408.).rgb;
  c=mix(c,d,smoothstep(260.,700.,away)*.9);
- ALBEDO=lin(c)*(1.-cover*cloud(at.xz-at.y*vec2(.9,.6)));
+ ALBEDO=lin(c)*(1.-cover*cloud(at.xz-at.y*vec2(.9,.6)))*mix(vec3(.44,.54,.74),vec3(1.),sunny);
 
  // Rock and snow are cut in flat faces, meadows only a little.
  vec3 flat_n=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
@@ -511,17 +513,65 @@ func into(cells,pad,far):
 const FREE=["chair","fire","tyres"]
 const THIN={"streetlamp":.16,"mailbox":.2,"barrel":.32,"lantern":.1}
 var around_here={}       # chunk -> [[model, transform, walls, what it is made of]]
-var coats={}
-func worn(id):
- # 0 blotches only, 1 bricks, 2 planks
- var sort=1. if id.substr(0,4) in ["shop","flat","chur","ruin","park","moti","tall"] else (2. if id.substr(0,4) in ["hous","skil","stil","sawm","shac","cabi"] else 0.)
- if coats.has(sort): return coats[sort]
+# Everything out here knows where the sun is and which hills stand in front of it.
+func sun_to_all():
+ var L=land().lights
+ var list=[land().skin,land().near_skin,land().living,grass_mat,plain_mat]
+ list.append_array(land().coats.values())
+ for n in rings: list.append(n.material_override)
+ if not is_instance_valid(shade_view): hill_shade()
+ if L.toward.distance_to(shaded)>.003:
+  shaded=L.toward
+  shade_rect.material.set_shader_parameter("toward",shaded)
+  shade_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+ for m in list:
+  if m==null or m.get_meta("shade",0)==shade_view.get_instance_id(): continue
+  m.set_shader_parameter("hills",1.)
+  m.set_shader_parameter("shade_map",shade_view.get_texture())
+  m.set_meta("shade",shade_view.get_instance_id())
+
+# Which ground the hills keep the sun from, as one small picture from above. It is
+# drawn again only when the sun has moved a little.
+var shade_view
+var shade_rect
+var shaded=Vector3.ZERO
+func hill_shade():
+ shade_view=SubViewport.new()
+ shade_view.size=Vector2i(1024,1024)
+ shade_view.disable_3d=true
+ shade_rect=ColorRect.new()
+ shade_rect.size=Vector2(1024,1024)
  var m=ShaderMaterial.new()
  m.shader=Shader.new()
- m.shader.code=(land().SHADER%"").replace("varying vec3 spot;","varying vec3 spot;varying vec3 wall;uniform float sort=0.;\nfloat dot1(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}\nfloat soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dot1(i),dot1(i+vec2(1.,0.)),f.x),mix(dot1(i+vec2(0.,1.)),dot1(i+vec2(1.,1.)),f.x),f.y);}").replace("void vertex(){","void vertex(){wall=normalize((MODEL_MATRIX*vec4(NORMAL,0.)).xyz);").replace("vec3 c=lin(COLOR.rgb);","vec3 c=lin(COLOR.rgb);\n if(COLOR.a>.95){vec3 w=normalize(wall);float u=dot(spot.xz,normalize(vec2(-w.z,w.x)+.0001));float far=length(spot-CAMERA_POSITION_WORLD);float near=1.-smoothstep(25.,90.,far);\n  bool up=abs(w.y)>.5;vec2 q=up?spot.xz:vec2(u,spot.y);\n  c*=.86+.26*soft(q*.35)+.10*(soft(q*1.7)-.5);\n  if(!up){c*=1.-.30*smoothstep(.55,.9,soft(vec2(u*1.3,spot.y*.11)))*.6;\n   if(sort>.5&&sort<1.5){float row=floor(spot.y/.32);vec2 b=vec2(u/.85+.5*mod(row,2.),spot.y/.32);vec2 f=fract(b);float gap=1.-step(.07,f.y)*step(.03,f.x);c*=1.+near*((dot1(vec2(floor(b.x),row))-.5)*.16-gap*.20);}\n   if(sort>1.5){float row=floor(spot.y/.26);c*=1.+near*((dot1(vec2(row,floor(u/3.1+row*.37)))-.5)*.14-(1.-step(.10,fract(spot.y/.26)))*.22);}\n  }}")
- m.set_shader_parameter("sort",sort)
- coats[sort]=m
- return m
+ m.shader.code="""shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D tall:filter_linear,repeat_disable;uniform vec3 toward=vec3(0.,1.,0.);
+void fragment(){
+ vec3 p=vec3(UV.x*5632.,texture(tall,UV).r+1.5,UV.y*5632.);
+ float s=1.,t=22.;
+ if(toward.y<.75)for(int i=0;i<26;i++){
+  vec3 q=p+toward*t;
+  if(q.y>420.||q.x<0.||q.z<0.||q.x>5632.||q.z>5632.)break;
+  s=min(s,.5+(q.y-textureLod(tall,q.xz/5632.,0.).r)/(t*.05+3.));
+  t*=1.2;
+ }
+ s=clamp(s,0.,1.);
+ COLOR=vec4(s,s,s,1.);
+}"""
+ m.set_shader_parameter("tall",store.tall_tex)
+ shade_rect.material=m
+ shade_view.add_child(shade_rect)
+ ctx.world.add_child(shade_view)
+ shaded=Vector3.ZERO
+const RUST=["car0","car1","car2","car3","car4","tank","engine","boxcar0","boxcar1","container0","container1","container2","fuselage","tail","wing","watertower","pylon","radio","ferris","crane","digger","conveyor","tractor","liftpost","chair","barrel","hangar","trailer0","trailer1"]
+func worn(id):
+ if id in RUST: return land().coat(7)
+ var k=id.substr(0,4)
+ if k in ["shop","flat","chur","ruin","park","moti","tall"]: return land().coat(1)
+ if k in ["hous","skil","sawm"]: return land().coat(2)
+ if k in ["stil","shac","cabi","logp","logs","fenc","benc","crat","sawb","stal"]: return land().coat(3)
+ if k in ["hood","arch","mono","rubb","bush"]: return land().coat(4)
+ return land().coat(0)
 
 func set_scene():
  around_here={}
@@ -572,10 +622,65 @@ func set_scene():
 
 const MADE={"tank":"metal","hangar":"metal","engine":"metal","boxcar0":"metal","boxcar1":"metal","container0":"metal","container1":"metal","container2":"metal","pylon":"metal","radio":"metal","watertower":"metal","ferris":"metal","carousel":"wood","fuselage":"metal","wing":"metal","tail":"metal","digger":"metal","conveyor":"metal","liftpost":"metal","turbine":"metal","trailer0":"metal","trailer1":"metal","diner":"metal","stilt":"wood","sawmill":"wood","logstack":"wood","house0":"wood","house1":"wood","house2":"wood","house3":"wood","skilodge":"wood","boat":"wood","billboard0":"wood","billboard1":"wood","sandbags":"dirt","bushwall":"dirt","tentbig":"dirt"}
 
+# The power never quite went out in town. One lamp in three still burns, some badly.
+var flicker=[]
+var bulb_mat
+func street_lamp(xf):
+ var luck=fposmod(xf.origin.x*5.37+xf.origin.z*2.91,1.)
+ if luck>.34: return
+ var box=land().lib.streetlamp[0].box
+ var tris=land().lib.streetlamp[0].mesh.get_faces()
+ # The lamp hangs at the far end of the arm.
+ var tip=Vector3.ZERO
+ for p in tris: if p.y>box.end.y*.72 and Vector2(p.x,p.z).length()>Vector2(tip.x,tip.z).length(): tip=p
+ tip=Vector3(tip.x*.82,tip.y-.12,tip.z*.82)
+ var at=xf*tip
+ var color="ffc07a" if luck<.25 else "cfe4ff"
+ var L=land().lights
+ var n=L.cone(at,at+Vector3.DOWN,color,20.,64.,34.,false)
+ n.light_volumetric_fog_energy=3.
+ n.spot_attenuation=.9
+ n.distance_fade_begin=230.
+ n.distance_fade_length=60.
+ if luck<.05: flicker.append([L.lamps.back(),34.,1.,xf.origin.x])
+ if bulb_mat==null:
+  bulb_mat=StandardMaterial3D.new()
+  bulb_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+  bulb_mat.albedo_color=Color(0,0,0)
+ var b=MeshInstance3D.new()
+ b.mesh=SphereMesh.new()
+ b.mesh.radius=.13
+ b.mesh.height=.2
+ b.mesh.radial_segments=8
+ b.mesh.rings=4
+ b.material_override=bulb_mat
+ ctx.world.add_child(land().off(b))
+ b.position=at
+ b.visibility_range_end=900.
+
+func burn():
+ var on=smoothstep(.35,.8,land().lights.turn)
+ if bulb_mat: bulb_mat.albedo_color=Color(.25,.24,.2).lerp(Color(5.,3.6,2.),on)
+ for k in flicker:
+  var s=ctx.elapsed+k[3]
+  # Fires breathe, bad lamps cut out.
+  k[0][1]=k[1]*(1.+k[2]*.5*(sin(s*9.)*.5+sin(s*14.3)*.5)) if k[2]<.9 else k[1]*(0. if sin(s*.9)+sin(s*2.7)+.5*sin(s*31.)>1.25 else 1.)
+
 # Places to climb up to.
 func extras(id,xf):
  var yaw=xf.basis.get_euler().y
  match id:
+  "streetlamp":
+   street_lamp(xf)
+  "fire":
+   if fposmod(xf.origin.x*7.31+xf.origin.z*3.17,1.)<.55:
+    var blaze=land().off(land().piece("flame",ctx.world))
+    blaze.position=xf.origin+Vector3.UP*.1
+    blaze.visibility_range_end=500.
+    var n=land().lights.omni(xf.origin+Vector3.UP*.9,"ff8c3a",15.,2.6)
+    n.distance_fade_begin=260.
+    n.distance_fade_length=60.
+    flicker.append([land().lights.lamps.back(),2.6,.35,xf.origin.x])
   "watertower":
    var top=xf.origin.y+17.05
    add_deck(xf.origin,yaw,Vector2(5.,5.),top)
@@ -631,7 +736,9 @@ func ready_grass():
  grass_mat.shader.code="""shader_type spatial;
 render_mode cull_disabled,shadows_disabled;
 uniform vec3 who;uniform float reach=100.;uniform float cover=0.;
-varying vec3 tint;varying float up;
+varying vec3 tint;varying float up;varying float sunny;
+uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
+float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
 float cloud(vec2 p){
  p=p*.021+TIME*vec2(.012,.007);
@@ -652,10 +759,10 @@ void vertex(){
  VERTEX=(inverse(MODEL_MATRIX)*vec4(p,1.)).xyz;
  // Petals keep their own colour, blades take the one of the ground and get lighter at the tip.
  vec3 g=INSTANCE_CUSTOM.rgb*COLOR.rgb*(.78+.42*clamp(up*1.3,0.,1.));
- tint=mix(COLOR.rgb,g,step(.5,COLOR.a))*(1.-cover*cloud(root.xz-root.y*vec2(.9,.6)));
+ sunny=behind(root);tint=mix(COLOR.rgb,g,step(.5,COLOR.a))*mix(vec3(.50,.60,.80),vec3(1.),sunny)*(1.-cover*cloud(root.xz-root.y*vec2(.9,.6)));
  NORMAL=normalize((inverse(mat3(MODEL_MATRIX))*vec3(NORMAL.x*.25,1.,NORMAL.z*.25)));
 }
-void fragment(){ALBEDO=lin(tint);ROUGHNESS=.95;SPECULAR=.08;BACKLIGHT=lin(tint)*.35;if(!FRONT_FACING)NORMAL=-NORMAL;}"""
+void fragment(){ALBEDO=lin(tint);ROUGHNESS=.95;SPECULAR=.08;BACKLIGHT=lin(tint)*.95*sunny;if(!FRONT_FACING)NORMAL=-NORMAL;}"""
 
 func tile_of(p): return Vector2i(floori((p.x+OFF.x+HALF)/TILE),floori((p.z+OFF.y+HALF)/TILE))
 
@@ -824,17 +931,21 @@ func pave(key):
    continue
   var tone=Color("6c6e74") if kind==1 else (Color("77787c") if kind==3 else (Color("b08a58") if q[4]>1.5 else Color("a98f62")))
   var rows=[]
+  # Two lanes of tire tracks, and on country lanes grass down the middle.
+  var cuts=[-1.,-.62,-.34,.34,.62,1.]
   for e in 2:
    var row=[]
-   for u in [-1.,-.34,.34,1.]:
+   for u in cuts:
     var ragged=0. if kind else .22*sin((q[6]+e)*1.7+u*3.)
     var p=q[e]+q[2+e]*(u*(q[4]+ragged*absf(u)))
     p.y=soil(p)+(.07 if absf(u)<.5 else .035)+q[7]
     row.append(p)
    rows.append(row)
-  for j in 3:
+  for j in 5:
    var c=tone.lightened(.05*fposmod(sin(q[6]*12.9+j*7.1)*43.7,1.))
-   if not kind and j==1: c=c.lightened(.04)
+   if j in [1,3]: c=c.darkened(.15 if kind==0 else .07)
+   if not kind and j==2: c=c.lightened(.04)
+   if not kind and j==2 and q[4]<=2.2 and fposmod(sin(q[6]*3.7+q[0].x)*437.5,1.)<.6: c=c.lerp(Color("8a9a4e"),.55)
    # Years without repairs: patches and grass in the cracks.
    if kind==3:
     var luck=fposmod(sin(q[6]*78.2+j*31.7+q[0].x)*43758.5,1.)
@@ -900,6 +1011,9 @@ func start_job(what,key):
 var wild
 func stop():
  mirror.stop()
+ for m in [land().skin,land().near_skin,land().living]+land().coats.values():
+  m.set_shader_parameter("hills",0.)
+  m.remove_meta("shade")
  if wild: wild.stop()
  for id in jobs: WorkerThreadPool.wait_for_task_completion(jobs[id])
  jobs={}
@@ -923,7 +1037,7 @@ func finish(id,out):
  match id[0]:
   "grow":
    var root=Node3D.new()
-   for kind in out: root.add_child(many(land().lib[KINDS[kind]][0].mesh,out[kind],land().skin))
+   for kind in out: root.add_child(many(land().lib[KINDS[kind]][0].mesh,out[kind],land().coat(4) if kind<26 else land().skin))
    ctx.world.add_child(root)
    leaves[key]=root
    shade_leaves(key)
@@ -954,7 +1068,7 @@ func finish(id,out):
     if out[k].is_empty(): continue
     var part=MeshInstance3D.new()
     part.mesh=land().faces(out[k])
-    part.material_override=land().skin if k==0 else brook_mat
+    part.material_override=land().coat(5) if k==0 else brook_mat
     n.add_child(land().off(part))
    ctx.world.add_child(n)
    tarmac[key]=n
@@ -1059,13 +1173,16 @@ func prepare():
 render_mode cull_back,shadows_disabled;
 uniform vec2 here=vec2(-99.); uniform float reach=0.;
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
-varying float tone;
+varying float tone;varying float sunny;
+uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
+float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
 void vertex(){
+ sunny=behind(MODEL_MATRIX[3].xyz+vec3(0.,5.,0.));
  vec2 c=floor((MODEL_MATRIX[3].xz+vec2(2400.,2392.)+2816.)/128.)-here;
  if(max(abs(c.x),abs(c.y))<=reach+.5)VERTEX=vec3(0.);
  tone=.9+.2*fract(MODEL_MATRIX[3].x*3.17+MODEL_MATRIX[3].z*1.73);
 }
-void fragment(){ALBEDO=lin(COLOR.rgb*tone);ROUGHNESS=.95;SPECULAR=.1;}"""
+void fragment(){ALBEDO=lin(COLOR.rgb*tone)*mix(vec3(.44,.54,.74),vec3(1.),sunny);ROUGHNESS=.95;SPECULAR=.1;BACKLIGHT=ALBEDO*.35*sunny;}"""
 
 func plain_tree(round):
  var list=[]
@@ -1154,17 +1271,18 @@ func trunks(p,far):
 const DAY=840.
 const DUSK=90.
 const NIGHT=420.
-var clock=40.
+var clock=75.
 func sky():
  if clock<DAY: return 0.
  if clock<DAY+DUSK: return snappedf((clock-DAY)/DUSK,.01)
  if clock<DAY+DUSK+NIGHT: return 1.
  return snappedf(1.-(clock-DAY-DUSK-NIGHT)/DUSK,.01)
-func clear_air(): return .17 if land().lights.turn<.5 else .4
+func clear_air(): return .34
+# Hours since midnight: a whole day takes 24 minutes.
+func day_hour(): return fposmod(6.+clock/60.,24.)
 # The time on a wall clock: daylight from six to eight.
 func hour():
- var h=6.+14.*clock/DAY if clock<DAY else (20.+10.*(clock-DAY)/(DUSK*2.+NIGHT))
- h=fposmod(h,24.)
+ var h=day_hour()
  return "%d:%02d %s"%[posmod(int(h)-1,12)+1,int(fmod(h,1.)*6.)*10,"AM" if h<12. else "PM"]
 
 func pass_time(dt):
@@ -1892,6 +2010,8 @@ func tick(dt):
   chunk_time=.05
   stream()
  wild.tick(dt)
+ sun_to_all()
+ burn()
  grass_mat.set_shader_parameter("who",ctx.origin)
  grass_mat.set_shader_parameter("cover",land().skin.get_shader_parameter("cover") if land().skin.get_shader_parameter("cover")!=null else 0.)
  var more=[.4,.7,1.,1.35][land().lights.step]
@@ -1899,7 +2019,6 @@ func tick(dt):
   thick=more
   toss_out(turf,Vector2i(-999,-999),0)
  pass_time(dt)
- for m in coats.values(): m.set_shader_parameter("cover",grass_mat.get_shader_parameter("cover"))
  for i in rotors.size(): rotors[i].rotation.z=ctx.elapsed*(.5+.06*(i%3))+i
  float_up(dt)
  if indoors(ctx.origin):

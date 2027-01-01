@@ -147,7 +147,7 @@ func create(at,heading,armored,kind="wagon",hue="b23b34"):
  var k=Cars.shape(kind)
  var e=land().assemble(kind,ctx.world)
  if kind!="wagon": dye(e,kind,hue)
- var t={"root":e.root,"parts":e.parts,"armored":armored,"heading":heading,"speed":0.,"slip":0.,"spin":0.,"steer":0.,"yaw_rate":0.,"drift":0.,"wear":0.,"drag":0.,"front":0.,"doors":{},"hinge":{-1:0.,1:0.},"gate":false,"gate_turn":0.,"wrecked":false,"fix":0.,"air":null,"over":false,"rest":0.,"sink":0.,"lean":Vector2.ZERO,"lean_rate":Vector2.ZERO,"cool":0.,"wheels":[],"hubs":[],"loose":{},"bites":[0,0,0,0],"guns":{},"touched":{},"smoke":0.,"dust":0.,"last":Vector3.ZERO,"lights":true,"beams":[],"swing":{-1:0.,1:0.},"holes":0,"popped":false,"core":Physics.new(),"k":k,"hue":hue,"foe":false,"asleep":false,"awake":1.5,"handoff":0.,"rolling":false,"grip":0.}
+ var t={"root":e.root,"parts":e.parts,"armored":armored,"heading":heading,"speed":0.,"slip":0.,"spin":0.,"steer":0.,"yaw_rate":0.,"drift":0.,"wear":0.,"drag":0.,"front":0.,"doors":{},"hinge":{-1:0.,1:0.},"gate":false,"gate_turn":0.,"wrecked":false,"fix":0.,"air":null,"over":false,"rest":0.,"sink":0.,"lean":Vector2.ZERO,"lean_rate":Vector2.ZERO,"cool":0.,"wheels":[],"hubs":[],"loose":{},"bites":[0,0,0,0],"guns":{},"touched":{},"smoke":0.,"dust":0.,"last":Vector3.ZERO,"lights":true,"beams":[],"swing":{-1:0.,1:0.},"holes":0,"popped":false,"core":Physics.new(),"k":k,"hue":hue,"foe":false,"mud":0.,"mud_shown":-1.,"painted":[],"asleep":false,"awake":1.5,"handoff":0.,"rolling":false,"grip":0.}
  # The tires in the shared layout: nose down -x, left side +z.
  t.core.patches=k.axles.map(func(a): return Vector3(a.z,0,-a.x*.929))
  t.core.center=Vector3(k.mass.z,k.mass.y,0)
@@ -191,6 +191,18 @@ func create(at,heading,armored,kind="wagon",hue="b23b34"):
    hot_metal(g)
    t.guns[d]={"e":g,"cache":box,"spin":0.,"belt":BELT,"heat":0.,"locked":false,"delay":0.,"flash":0.,"turn":0.,"tip":0.,"smoke":0.,"advance":0.}
    load_can(t.guns[d],-d)
+ # Panels take on mud, each from its own place on the truck.
+ for name in t.parts:
+  var p=t.parts[name]
+  if p.mesh.material_override==land().skin:
+   p.mesh.material_override=land().coat(6)
+   p.mesh.set_instance_shader_parameter("seat",p.pivot)
+   t.painted.append(p.mesh)
+ for w in t.wheels+t.hubs:
+  for m in [w]+w.get_children():
+   if m is MeshInstance3D and m.material_override==land().skin:
+    m.material_override=land().coat(6)
+    t.painted.append(m)
  # Physical hull for bodies and wheels. Bullets test the real panels instead.
  var hull=AnimatableBody3D.new()
  hull.sync_to_physics=false
@@ -1907,6 +1919,21 @@ func reload_hands():
 
 # ---------------------------------------------------------------- every frame
 
+# A few hundred metres off the road and she needs a wash. Deep water gives her one.
+func dirty(t,dt):
+ var M=land().map
+ var p=t.root.position
+ var gone_by=absf(t.speed)*dt
+ if M.wet(p)>.55: t.mud=maxf(0.,t.mud-gone_by/45.)
+ elif not M.paved_at(p): t.mud=minf(1.,t.mud+gone_by/(700. if M.wet(p)<=0. else 90.))
+ if absf(t.mud-t.mud_shown)<.012: return
+ t.mud_shown=t.mud
+ var red=M.home and M.paint_at(p) in [21,22,23]
+ for m in t.painted:
+  if not is_instance_valid(m): continue
+  m.set_instance_shader_parameter("mud",t.mud)
+  m.set_instance_shader_parameter("soilc",Vector3(.68,.38,.25) if red else Vector3(.60,.47,.32))
+
 func tick(dt):
  held_e=ctx.key(KEY_F)
  for t in trucks.duplicate():
@@ -1922,6 +1949,7 @@ func tick(dt):
    stop=want[2]
   if not ctx.party.wire.drives(t): ctx.party.wire.follow_truck(t,dt)
   elif mine or throttle!=0. or t.air or absf(t.speed)+absf(t.slip)+absf(t.spin)>.04 or t.awake>0. or t.core.crest_air or t.lean.length()+t.lean_rate.length()>.002: drive(t,dt,throttle,turn,stop)
+  if t.mud_shown<0. or absf(t.speed)>1.: dirty(t,dt)
   var frame=t.parts.frame.node
   frame.rotation=Vector3(t.lean.x,0,t.lean.y)
   t.gate_turn=move_toward(t.gate_turn,PI*.5 if t.gate else 0.,dt*4.5)

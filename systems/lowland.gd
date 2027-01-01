@@ -108,8 +108,11 @@ uniform float edge=0.;
 uniform float cover=0.;
 varying vec3 spot;
 varying vec3 side;
+varying float sunny;
+uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
+float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
-void vertex(){side=(MODELVIEW_MATRIX*vec4(NORMAL,0.)).xyz;spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void vertex(){side=(MODELVIEW_MATRIX*vec4(NORMAL,0.)).xyz;spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;sunny=behind(spot);}
 // Big soft cloud shadows sliding over the whole valley.
 float cloud(vec2 p){
  p=p*.021+TIME*vec2(.012,.007);
@@ -121,7 +124,7 @@ void fragment(){
  NORMAL=dot(n,VIEW)<0.?-n:n;
  vec3 c=lin(COLOR.rgb);
  float lit=1.-step(COLOR.a,.02);
- ALBEDO=c*lit*dim*(1.-cover*cloud(spot.xz-spot.y*vec2(.9,.6)));
+ ALBEDO=c*lit*dim*(1.-cover*cloud(spot.xz-spot.y*vec2(.9,.6)))*mix(vec3(.44,.54,.74),vec3(1.),sunny);
  EMISSION=c*(1.-lit)*1.25+vec3(1.,.13,.01)*heat*1.3;
  // The colour alpha says how dull a facet is. Shiny greys are bare metal,
  // shiny colours are paint, and dull greens are leaves that let light through.
@@ -131,7 +134,7 @@ void fragment(){
  METALLIC=(1.-dull)*grey*.55*lit;
  ROUGHNESS=mix(mix(.4,.33,grey),.93,dull);
  SPECULAR=mix(.5,.16,dull);
- BACKLIGHT=c*dull*smoothstep(.02,.16,COLOR.g-max(COLOR.r,COLOR.b))*.45;
+ BACKLIGHT=c*dull*smoothstep(.02,.16,COLOR.g-max(COLOR.r,COLOR.b)*.92)*.85*sunny;
  RIM=edge;
  RIM_TINT=.7;
 }"""
@@ -141,6 +144,112 @@ func paint(modes=""):
  m.shader=Shader.new()
  m.shader.code=SHADER%modes
  return m
+
+# Painted detail for everything that is not alive and not a gun. No pictures: the
+# graphics card draws it from where a spot is, which way it faces and its colour.
+# 0 stains, 1 bricks, 2 planks, 3 wood, 4 plants and rocks, 5 roads, 6 trucks, 7 rusty metal
+var coats={}
+const PAINTED="""
+ float gunk=0.;float pool=0.;
+ {
+ vec3 w=normalize(wall);float away=length(spot-CAMERA_POSITION_WORLD);float near=1.-smoothstep(25.,90.,away);
+ bool up=abs(w.y)>.5;float u=dot(spot.xz,normalize(vec2(-w.z,w.x)+.0001));vec2 q=up?spot.xz:vec2(u,spot.y);
+ float most=max(COLOR.r,max(COLOR.g,COLOR.b));float full=(most-min(COLOR.r,min(COLOR.g,COLOR.b)))/max(most,.02);
+ bool brown=COLOR.r>COLOR.g&&COLOR.g>COLOR.b&&full>.16;bool leaf=COLOR.g>COLOR.r*.93&&COLOR.g>COLOR.b*1.12&&full>.16;
+ if(sort<2.5&&COLOR.a>.95){
+  c*=.86+.26*soft(q*.35)+.10*(soft(q*1.7)-.5);
+  if(!up){c*=1.-.18*smoothstep(.55,.9,soft(vec2(u*1.3,spot.y*.11)));
+   if(sort>.5&&sort<1.5){float row=floor(spot.y/.32);vec2 b=vec2(u/.85+.5*mod(row,2.),spot.y/.32);vec2 f=fract(b);float gap=1.-step(.07,f.y)*step(.03,f.x);c*=1.+near*((dot1(vec2(floor(b.x),row))-.5)*.16-gap*.20);}
+   if(sort>1.5){float row=floor(spot.y/.26);c*=1.+near*((dot1(vec2(row,floor(u/3.1+row*.37)))-.5)*.14-(1.-step(.10,fract(spot.y/.26)))*.22);}
+  }else if(sort<1.5){c=mix(c,c*vec3(.62,.72,.50),.55*smoothstep(.60,.80,soft(spot.xz*.5+3.)*.7+soft(spot.xz*2.1)*.3)*near);}
+ }else if(sort>2.5&&sort<3.5&&COLOR.a>.9){
+  c*=.90+.18*soft(q*.8);
+  if(brown){
+   vec2 g=up?vec2(spot.x,spot.z):vec2(u,spot.y);float wide=up?.24:.30;
+   float row=floor(g.y/wide);float one=dot1(vec2(row,floor(g.x/2.7+row*.37)));
+   float grain=soft(vec2(g.x*1.6+one*9.,g.y*34.))*.6+soft(vec2(g.x*5.,g.y*80.+one*5.))*.4;
+   float knot=smoothstep(.16,.04,length((vec2(fract(g.x/1.9+one*3.)*1.9-.9,(fract(g.y/wide)-.5)*wide))*vec2(.7,1.6)))*step(.55,one);
+   c*=1.+near*((one-.5)*.20+(grain-.5)*.26-knot*.30-(1.-step(.06,fract(g.y/wide)))*.30);
+  }else c*=1.+near*(soft(q*5.)-.5)*.09;
+  if(!up)c*=1.-.22*(1.-smoothstep(0.,.9,soft(vec2(u*.7,2.))*.9+max(spot.y-floor(spot.y),0.)*.0+.35));
+ }else if(sort>3.5&&sort<4.5){
+  if(leaf||(brown&&up)||COLOR.a<.9){
+   // Light and dark clumps, then single leaves.
+   vec3 a=abs(w);vec2 z=a.y>max(a.x,a.z)?spot.xz:(a.x>a.z?spot.zy:spot.xy);
+   float clump=soft(z*1.5);float one=soft(z*7.);
+   c*=1.+near*((clump-.5)*.30+(one-.5)*.34);c=mix(c,c*vec3(1.18,1.06,.70),near*.5*smoothstep(.62,.85,one));
+  }else if(full<.15&&most<.78){
+   float lay=soft(vec2(spot.y*3.2+soft(spot.xz*.7),(spot.x+spot.z)*.4));
+   float crack=smoothstep(.035,.0,abs(soft(q*.95+soft(q*2.3)*.5)-.5));
+   c*=(.84+.28*lay)*(1.-.38*crack*near)*(.95+.1*soft(q*9.));
+   float moss=smoothstep(.15,.75,w.y)*smoothstep(.42,.62,soft(spot.xz*1.1)*.7+soft(spot.xz*4.)*.3);
+   c=mix(c,lin(vec3(.43,.52,.25))*(.75+.5*soft(q*8.)),moss*.8);
+  }else{
+   float bark=soft(vec2(u*11.,spot.y*1.3))*.6+soft(vec2(u*23.,spot.y*3.1))*.4;
+   c*=1.+near*((bark-.5)*(brown?.75:.28));
+   if(brown)c=mix(c,lin(vec3(.36,.45,.22)),.45*near*smoothstep(.1,.8,w.z*-1.)*smoothstep(.45,.7,soft(vec2(u*3.,spot.y*.9))));
+  }
+ }else if(sort>4.5&&sort<5.5){
+  bool dirt=full>.2&&most<.92;
+  float broad=soft(spot.xz*.16)*.6+soft(spot.xz*.6)*.4;
+  float fine=soft(spot.xz*7.);
+  if(dirt){
+   c*=(.86+.26*broad)*(1.+near*((fine-.5)*.20+step(.965,dot1(spot.xz*9.))*.25));
+   pool=smoothstep(.655,.70,soft(spot.xz*.13+50.)*.62+soft(spot.xz*.55+9.)*.38)*(1.-smoothstep(60.,140.,away));
+   c*=1.-.30*smoothstep(.58,.655,soft(spot.xz*.13+50.)*.62+soft(spot.xz*.55+9.)*.38);
+   c=mix(c,lin(vec3(.27,.22,.17)),pool);
+  }else{
+   float crack=max(smoothstep(.022,.006,abs(soft(spot.xz*.42+soft(spot.xz*1.7)*.35)-.5)),.7*smoothstep(.02,.005,abs(soft(spot.xz*1.05+20.+soft(spot.xz*3.)*.3)-.5))*smoothstep(.45,.6,broad));
+   c*=(.84+.28*broad)*(1.+near*((dot1(spot.xz*22.)-.5)*.12));
+   c*=1.-near*.55*crack;
+   c*=1.-.22*smoothstep(.62,.8,soft(spot.xz*.37+80.));
+   pool=.75*smoothstep(.70,.75,soft(spot.xz*.11+31.)*.65+soft(spot.xz*.47+4.)*.35)*(1.-smoothstep(60.,140.,away));
+   c*=1.-.5*pool;
+  }
+ }else if(sort>5.5&&sort<6.5){
+  // Mud comes up from the wheels, dust lies on top.
+  vec3 k=local;float n=soft(k.zy*3.1+k.x*2.)*.55+soft(k.xz*6.3+k.y*5.)*.45;
+  float splash=mud*(1.-smoothstep(mix(-.3,.72,mud),mix(.1,1.5,mud),k.y-(n-.5)*1.5));
+  float specks=step(1.-.10*mud,dot1(vec2(k.z*17.+k.x*5.,k.y*19.)))*smoothstep(1.7,.5,k.y);
+  gunk=max(splash,specks*mud);
+  vec3 soil=lin(soilc);
+  c=mix(c,soil*(.7+.55*n),gunk*.94);
+  c=mix(c,soil*1.35,mud*.26*(.4+.6*max(w.y,0.))*(.5+n));
+ }else if(sort>6.5&&COLOR.a<1.1){
+  float r1=soft(q*1.1)*.6+soft(q*4.3)*.4;float run=soft(vec2(u*5.,spot.y*.35));
+  float rust=smoothstep(.52,.68,r1*.7+(up?.5:run)*.3+.03);
+  gunk=rust*.9;
+  c*=.88+.2*soft(q*.5);
+  c=mix(c,lin(mix(vec3(.45,.24,.13),vec3(.62,.36,.19),soft(q*9.))),rust*.75);
+ }
+ }
+"""
+func coat(sort):
+ if coats.has(sort): return coats[sort]
+ var m=ShaderMaterial.new()
+ m.shader=Shader.new()
+ var code=SHADER%""
+ code=code.replace("varying vec3 spot;","varying vec3 spot;varying vec3 wall;varying vec3 local;uniform float sort=0.;"+("instance uniform float mud=0.;instance uniform vec3 seat=vec3(0.);instance uniform vec3 soilc=vec3(.42,.32,.21);" if sort==6 else "const float mud=0.;const vec3 seat=vec3(0.);const vec3 soilc=vec3(0.);")+"""
+float dot1(vec2 p){ivec2 i=ivec2(floor(p));uvec2 u=uvec2(i+ivec2(65536));uint b=u.x*374761393u+u.y*668265263u;b=(b^(b>>13u))*1274126177u;return float((b^(b>>16u))&1023u)/1023.;}
+float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dot1(i),dot1(i+vec2(1.,0.)),f.x),mix(dot1(i+vec2(0.,1.)),dot1(i+vec2(1.,1.)),f.x),f.y);}""")
+ code=code.replace("void vertex(){","void vertex(){local=VERTEX+seat;wall=normalize((MODEL_MATRIX*vec4(NORMAL,0.)).xyz);")
+ code=code.replace("vec3 c=lin(COLOR.rgb);","vec3 c=lin(COLOR.rgb);"+PAINTED)
+ code=code.replace(" RIM=edge;"," METALLIC*=1.-gunk;ROUGHNESS=mix(mix(ROUGHNESS,.95,gunk),.07,pool);SPECULAR=mix(SPECULAR,.75,pool);\n RIM=edge;")
+ m.shader.code=code
+ m.set_shader_parameter("sort",float(sort))
+ coats[sort]=m
+ return m
+
+const GROWN=["pine","birch","dead","apple","bush","oak","giant","cypress","burnt","juniper","rock","redrock","mossrock","crag","spire","fern","thicket","hedge","drywall","stump","fallen"]
+const WOODEN=["lodge","garage","cabin","barn","farmhouse","bench","fence","wfence","workbench","wardrobe","bookcase","maptable","logs","logpile","sawbuck","dock","sign","table","shack","stand","lookout","gunwall","trophy","plinth","stall","trough","stilt"]
+const RUSTY=["silo","tractor","genset","machine","windmill","barrel","hopper"]
+func coat_for(id):
+ if id=="barrier": return skin
+ if GROWN.any(func(k): return id.begins_with(k)): return coat(4)
+ if id=="crate" or WOODEN.any(func(k): return id.begins_with(k)): return coat(3)
+ if RUSTY.any(func(k): return id.begins_with(k)): return coat(7)
+ return skin
+func painted(m): return m==skin or (m!=null and m in coats.values())
 
 func read():
  if not lib.is_empty(): return
@@ -247,7 +356,7 @@ func stump(radius,bone):
 func piece(id,parent,mat=null):
  var n=MeshInstance3D.new()
  n.mesh=lib[id][0].mesh
- n.material_override=mat if mat else skin
+ n.material_override=mat if mat else coat_for(id)
  n.set_meta("id",id)
  parent.add_child(n)
  return n
@@ -440,7 +549,7 @@ func leafy(id): return LEAFY.any(func(k): return id.begins_with(k))
 func solidify():
  var made={}
  for m in ctx.world.find_children("*","MeshInstance3D",true,false):
-  if m.mesh==null or m.material_override!=skin or not m.is_visible_in_tree() or leafy(m.get_meta("id","")): continue
+  if m.mesh==null or not painted(m.material_override) or not m.is_visible_in_tree() or leafy(m.get_meta("id","")): continue
   if m.get_meta("id","")=="target" or m.get_meta("id","")=="bull": continue
   var size=m.global_basis.get_scale()
   var key=[m.mesh,size.snapped(Vector3.ONE*.001)]

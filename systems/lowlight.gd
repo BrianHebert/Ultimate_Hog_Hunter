@@ -13,7 +13,11 @@ const STEPS=[
  {"native":true,"scale":1.,"msaa":Viewport.MSAA_4X,"aa":Viewport.SCREEN_SPACE_AA_DISABLED,"atlas":4096,"soft":3,"spots":4096,"gi":true,"gi_half":true,"ssao":2,"ssil":true,"ssr":false,"volume":96,"probe":true,"far":110.,"lamp_shadows":true,"splits":4},
  {"native":true,"scale":1.,"msaa":Viewport.MSAA_4X,"aa":Viewport.SCREEN_SPACE_AA_SMAA,"atlas":8192,"soft":4,"spots":4096,"gi":true,"gi_half":false,"ssao":3,"ssil":true,"ssr":true,"volume":144,"probe":true,"far":130.,"lamp_shadows":true,"splits":4}]
 const SKY="""shader_type sky;
-uniform vec3 zenith; uniform vec3 horizon; uniform vec3 halo; uniform float stars=0.; uniform float moon=0.; uniform float disc=1.;
+uniform vec3 zenith; uniform vec3 horizon; uniform vec3 halo; uniform vec3 veil; uniform float stars=0.; uniform float moon=0.; uniform float disc=1.;
+uniform vec3 to_sun=vec3(0.,1.,0.); uniform vec3 to_moon=vec3(0.,1.,0.); uniform float low=0.; uniform float drift=0.;
+float dot1(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}
+float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dot1(i),dot1(i+vec2(1.,0.)),f.x),mix(dot1(i+vec2(0.,1.)),dot1(i+vec2(1.,1.)),f.x),f.y);}
+float wisps(vec2 p){p=mat2(vec2(.8,.6),vec2(-.6,.8))*p;p.x*=.38;float a=0.,w=.55;for(int i=0;i<5;i++){a+=w*soft(p);p=p*2.13+vec2(1.7,3.1)+a*.55;w*=.5;}return a;}
 float spark(vec3 d){
  vec3 q=d*70.;
  vec3 cell=floor(q);
@@ -22,22 +26,43 @@ float spark(vec3 d){
 }
 void sky(){
  float up=max(EYEDIR.y,0.);
- float s=max(dot(EYEDIR,LIGHT0_DIRECTION),0.);
- vec3 c=mix(horizon,zenith,1.-pow(1.-up,3.2));
- // Warm air banks up around the sun and along the skyline below it.
- c=mix(c,halo,(pow(s,5.)*.42+pow(s,48.)*.4)*(1.-.55*up));
- c+=halo*pow(s,300.)*mix(1.2,.5,moon);
+ float s=max(dot(EYEDIR,to_sun),0.);
+ // Thin air overhead, thick air along the ground.
+ float air=pow(1.-up,3.6);
+ vec3 c=mix(zenith,horizon,air);
+ // The glow around the sun widens and flattens as it goes down.
+ vec3 flat_eye=normalize(vec3(EYEDIR.x,EYEDIR.y*mix(1.,2.2,low),EYEDIR.z));
+ float wide=max(dot(flat_eye,normalize(vec3(to_sun.x,max(to_sun.y,0.)*mix(1.,2.2,low),to_sun.z))),0.);
+ float show=1.-moon;
+ c=mix(c,halo,show*(pow(wide,3.)*.30*low+pow(wide,9.)*.34+pow(s,40.)*.35)*(1.-.45*up));
+ // Away from a low sun the sky stands in the shadow of the earth, a bit violet.
+ c=mix(c,c*vec3(.72,.70,.92),low*show*smoothstep(.1,-.8,dot(normalize(EYEDIR.xz+.0001),normalize(to_sun.xz+.0001)))*air);
+ // High thin clouds that catch the light first and keep it longest.
+ if(EYEDIR.y>.015){
+  vec2 q=EYEDIR.xz/(EYEDIR.y+.16)*1.15+vec2(drift,drift*.6);
+  float w=wisps(q)*.75+.25*soft(q*.35+4.);
+  float body=smoothstep(.53,.80,w)*smoothstep(.015,.16,EYEDIR.y)*.66;
+  vec3 lit=mix(veil,veil*1.25+halo*.5,pow(s,6.)*show);
+  c=mix(c,lit,body);
+  c+=halo*body*pow(s,24.)*.8*show;
+ }
+ c+=halo*pow(s,300.)*1.2*show;
  if(EYEDIR.y<0.) c=mix(c,horizon*.55,smoothstep(0.,.25,-EYEDIR.y));
  if(!AT_CUBEMAP_PASS){
   c+=vec3(.72,.84,1.)*spark(EYEDIR)*stars*smoothstep(.03,.28,up)*1.3;
-  vec3 a=normalize(cross(LIGHT0_DIRECTION,vec3(0.,1.,0.)));
-  vec3 b=cross(a,LIGHT0_DIRECTION);
-  vec2 p=vec2(dot(EYEDIR,a),dot(EYEDIR,b))/mix(.034,.047,moon);
-  float inside=(1.-smoothstep(.96,1.,length(p)))*step(0.,dot(EYEDIR,LIGHT0_DIRECTION));
-  // A cartoon moon: flat disc with three soft craters.
-  float pit=max(max(1.-smoothstep(.2,.24,length(p-vec2(.3,.25))),1.-smoothstep(.13,.17,length(p-vec2(-.35,-.1)))),1.-smoothstep(.1,.14,length(p-vec2(.1,-.45))));
-  vec3 face=mix(vec3(9.,7.4,4.6),vec3(1.9,2.1,2.5)*(1.-.24*pit),moon);
-  c=mix(c,face,inside*disc);
+  // A pale river of stars across the night.
+  float band=exp(-pow(dot(EYEDIR,normalize(vec3(.5,.45,-.74)))*3.4,2.));
+  c+=vec3(.10,.13,.20)*band*stars*smoothstep(.05,.4,up)*(.35+.9*soft(EYEDIR.xy*9.)*soft(EYEDIR.yz*21.));
+  for(int k=0;k<2;k++){
+   vec3 L=k==0?to_sun:to_moon; float m=float(k);
+   vec3 a=normalize(cross(L,vec3(0.,1.,.01)));
+   vec3 b=cross(a,L);
+   vec2 p=vec2(dot(EYEDIR,a),dot(EYEDIR,b))/mix(mix(.030,.042,low),.047,m);
+   float inside=(1.-smoothstep(.94,1.,length(p)))*step(0.,dot(EYEDIR,L))*smoothstep(-.03,.005,EYEDIR.y);
+   float pit=max(max(1.-smoothstep(.2,.24,length(p-vec2(.3,.25))),1.-smoothstep(.13,.17,length(p-vec2(-.35,-.1)))),1.-smoothstep(.1,.14,length(p-vec2(.1,-.45))));
+   vec3 face=k==0?mix(vec3(11.,9.6,7.4),vec3(7.,3.0,1.1),low):vec3(1.9,2.1,2.5)*(1.-.24*pit);
+   c=mix(c,face,inside*(k==0?disc:stars));
+  }
  }
  COLOR=c;
 }"""
@@ -112,16 +137,17 @@ func start():
  sky.radiance_size=Sky.RADIANCE_SIZE_256
  sky.process_mode=Sky.PROCESS_MODE_REALTIME
  var fixed={"background_mode":Environment.BG_SKY,"sky":sky,"ambient_light_source":Environment.AMBIENT_SOURCE_SKY,"ambient_light_sky_contribution":1.,"reflected_light_source":Environment.REFLECTION_SOURCE_SKY,
-  "tonemap_mode":Environment.TONE_MAPPER_FILMIC,"tonemap_white":5.,
-  "ssao_radius":1.1,"ssao_intensity":2.4,"ssao_power":1.6,"ssao_detail":.4,"ssao_light_affect":.12,"ssil_radius":4.,"ssil_intensity":.9,
+  "tonemap_mode":Environment.TONE_MAPPER_AGX,"tonemap_white":8.,
+  "ssao_radius":1.9,"ssao_intensity":2.9,"ssao_power":1.5,"ssao_detail":.55,"ssao_light_affect":.18,"ssil_radius":4.,"ssil_intensity":.9,
   "sdfgi_use_occlusion":true,"sdfgi_read_sky_light":true,"sdfgi_bounce_feedback":.45,"sdfgi_cascades":4,"sdfgi_min_cell_size":.2,"sdfgi_y_scale":Environment.SDFGI_Y_SCALE_75_PERCENT,"sdfgi_energy":1.,"sdfgi_normal_bias":1.1,"sdfgi_probe_bias":1.1,
   "ssr_max_steps":56,"ssr_fade_in":.15,"ssr_fade_out":2.,"ssr_depth_tolerance":.2,
-  "fog_enabled":true,"fog_mode":Environment.FOG_MODE_EXPONENTIAL,"fog_sky_affect":.0,"fog_sun_scatter":.18,"fog_height":-50.,"fog_height_density":0.,
-  "volumetric_fog_length":90.,"volumetric_fog_detail_spread":1.8,"volumetric_fog_anisotropy":.55,"volumetric_fog_gi_inject":.6,"volumetric_fog_ambient_inject":.25,"volumetric_fog_sky_affect":.0,"volumetric_fog_temporal_reprojection_enabled":false,"volumetric_fog_temporal_reprojection_amount":.9,
-  "glow_enabled":true,"glow_normalized":false,"glow_strength":1.,"glow_bloom":0.,"glow_blend_mode":Environment.GLOW_BLEND_MODE_SOFTLIGHT,"glow_hdr_threshold":1.,"glow_hdr_scale":2.,"glow_hdr_luminance_cap":8.,
+  "fog_enabled":true,"fog_mode":Environment.FOG_MODE_EXPONENTIAL,"fog_sky_affect":.0,"fog_sun_scatter":.07,"fog_height":-50.,"fog_height_density":0.,
+  "volumetric_fog_length":170.,"volumetric_fog_detail_spread":2.2,"volumetric_fog_anisotropy":.68,"volumetric_fog_gi_inject":.6,"volumetric_fog_ambient_inject":.25,"volumetric_fog_sky_affect":.0,"volumetric_fog_temporal_reprojection_enabled":false,"volumetric_fog_temporal_reprojection_amount":.9,
+  "glow_enabled":true,"glow_normalized":false,"glow_strength":1.1,"glow_bloom":.02,"glow_blend_mode":Environment.GLOW_BLEND_MODE_SOFTLIGHT,"glow_hdr_threshold":1.,"glow_hdr_scale":2.,"glow_hdr_luminance_cap":8.,
   "adjustment_enabled":true,"adjustment_brightness":1.,"adjustment_color_correction":grade()}
  for k in fixed: ctx.env.set(k,fixed[k])
- for i in 7: ctx.env.set("glow_levels/%d"%(i+1),[0.,.5,1.,.9,.6,.3,0.][i])
+ lens()
+ for i in 7: ctx.env.set("glow_levels/%d"%(i+1),[0.,.35,.8,1.,.9,.7,.4][i])
  var sun={"shadow_enabled":true,"visible":true,"shadow_blur":1.1,"shadow_bias":.035,"shadow_normal_bias":1.2,"directional_shadow_blend_splits":true,"directional_shadow_fade_start":.86,"light_specular":.55,"sky_mode":DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY}
  for k in sun: ctx.sun.set(k,sun[k])
  # Stand-in for light thrown up off the ground when real bounce light is off.
@@ -169,6 +195,7 @@ func finish():
  v.scaling_3d_mode=w[4]
  v.positional_shadow_atlas_size=w[5]
  v.use_debanding=w[6]
+ if is_instance_valid(glass): glass.hide()
  RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(),false)
  var get_it=func(k): return ProjectSettings.get_setting("rendering/"+k)
  RenderingServer.directional_shadow_atlas_set_size(int(get_it.call("lights_and_shadows/directional_shadow/size")),bool(get_it.call("lights_and_shadows/directional_shadow/16_bits")))
@@ -437,9 +464,9 @@ func quality(s):
  e.sdfgi_enabled=false
  e.volumetric_fog_enabled=q.volume>0
  ctx.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q.splits==4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
- ctx.sun.directional_shadow_max_distance=q.far
- ctx.sun.directional_shadow_split_1=.07 if q.splits==4 else .16
- ctx.sun.directional_shadow_split_2=.19
+ ctx.sun.directional_shadow_max_distance=q.far*(1.75 if land().map and land().map.home else 1.)
+ ctx.sun.directional_shadow_split_1=.05 if q.splits==4 else .16
+ ctx.sun.directional_shadow_split_2=.15
  ctx.sun.directional_shadow_split_3=.46
  for m in mists: m.visible=q.volume>=96
  last={}
@@ -465,6 +492,107 @@ func watch(dt):
   auto_wait=3.
 
 # ---------------------------------------------------------------- every frame
+
+# Light through a lens: beams that fan out from the sun, a darker rim, a little
+# grain, cool shade and warm light. Drawn over the picture, under the screen text.
+var glass
+func lens():
+ if not is_instance_valid(glass):
+  glass=ColorRect.new()
+  glass.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+  var m=ShaderMaterial.new()
+  m.shader=Shader.new()
+  m.shader.code="""shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D shot:hint_screen_texture,filter_linear,repeat_disable;
+uniform vec2 sun=vec2(.5);uniform float beams=0.;uniform vec3 tint=vec3(1.,.8,.5);
+uniform vec3 shade=vec3(1.);uniform vec3 light=vec3(1.);uniform float rim=.3;uniform float grain=.02;uniform int taps=18;uniform float dark=0.;
+float noise(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void fragment(){
+ vec2 uv=SCREEN_UV;
+ vec3 c=texture(shot,uv).rgb;
+ if(beams>.005){
+  vec2 d=(sun-uv)/float(taps)*.92;
+  vec2 p=uv+d*noise(FRAGCOORD.xy+fract(TIME)*61.);
+  float sum=0.,w=1.;
+  for(int i=0;i<taps;i++){
+   vec3 s=texture(shot,clamp(p,vec2(.002),vec2(.998))).rgb;
+   float l=dot(s,vec3(.3,.5,.2));
+   sum+=smoothstep(.80,1.,l)*w;w*=.955;p+=d;
+  }
+  float reach=1.-smoothstep(.25,1.25,length((uv-sun)*vec2(1.6,1.)));
+  vec3 b=tint*sum/float(taps)*beams*reach*.55;
+  c=1.-(1.-c)*(1.-clamp(b,0.,.45));
+ }
+ float l=dot(c,vec3(.3,.55,.15));
+ c*=mix(shade,light,smoothstep(.08,.72,l));
+ // At night eyes lose colour first, and what is left turns blue.
+ c=mix(c,l*vec3(.72,.92,1.25),dark*.42*(1.-smoothstep(.02,.30,l)));
+ vec2 q=uv-.5;
+ c*=1.-rim*smoothstep(.18,.82,dot(q,q)*1.7);
+ c+=(noise(FRAGCOORD.xy*.5+fract(TIME*7.)*91.)-.5)*grain*(1.-l*.6);
+ COLOR=vec4(c,1.);
+}"""
+  glass.material=m
+  ctx.add_child(glass)
+ ctx.move_child(glass,0)
+ glass.show()
+
+# ---------------------------------------------------------------- the day
+
+# What the air and the light are like for every height of the sun, in degrees.
+# zenith, horizon, glow, sun colour, sun strength, light from the sky, air, how thick
+# it is, beams in it, their colour, high clouds, cloud light, cloud shade.
+const AIR=[
+ [-15.,"040611","0b1426","1a2740","8fb0ff",0.,.125,"080d18",.0036,.0060,"a8c0f0","121a2c","1d2740","080c18"],
+ [-8.,"0a1230","2a3050","4a3a52","8fb0ff",0.,.17,"1a2036",.0030,.0060,"9ab0e0","2a3050","35406a","141a30"],
+ [-3.,"16264e","b0667a","e0684a","ff7a3a",.0,.50,"4e4a68",.0020,.0050,"e0a0a0","c87a80","b87a86","3a3a5c"],
+ [0.5,"24467c","f29866","ff7a34","ff7c3a",1.9,.85,"9a7c86",.0016,.0042,"ffb080","ff9a70","ffa882","6a5a7c"],
+ [5.,"2c5f9a","ffc48c","ffa04a","ffa35c",3.4,.68,"b89c90",.0013,.0034,"ffcf9a","ffd0a0","ffd8b0","8a7c98"],
+ [14.,"2a6cae","f2dcc0","ffc880","ffd2a0",3.6,.48,"b0b4ba",.0011,.0024,"ffe6c4","fff0dc","fff2de","a8a6be"],
+ [32.,"2268b4","b4d4ee","ffe6bc","ffeed6",3.3,.44,"a6bccc",.0011,.0020,"fff2de","ffffff","fffaf0","b2b8d0"],
+ [60.,"1c62b4","a2cbee","fff2d8","fff4e6",3.3,.46,"9cb8d0",.0010,.0016,"fff8ec","ffffff","ffffff","b6bed6"]]
+
+func air(el,k):
+ var i=0
+ while i<AIR.size()-2 and el>AIR[i+1][0]: i+=1
+ var a=AIR[i]
+ var b=AIR[i+1]
+ var u=clampf((el-a[0])/(b[0]-a[0]),0.,1.)
+ return Color(a[k]).lerp(Color(b[k]),u) if a[k] is String else lerpf(a[k],b[k],u)
+
+# The time of day. Maps without a clock hang in the late afternoon and go through
+# sunset into the night when they get dark.
+func hour():
+ var M=land().map
+ if M.home: return M.day_hour()
+ return lerpf(16.4,20.75,turn*2.) if turn<.5 else lerpf(20.75,24.4,turn*2.-1.)
+
+# Up in the east, over the south, down in the west.
+const RISE=5.25
+const SET=20.75
+func sun_way(h):
+ var u=(h-RISE)/(SET-RISE)*PI if h>=RISE and h<=SET else PI+fposmod(h-SET,24.)/(24.-SET+RISE)*PI
+ return Vector3(cos(u),sin(u)*.86,sin(u)*.51).normalized()
+func moon_way(h):
+ var u=clampf(fposmod(h-SET+1.,24.)/(24.-SET+RISE+2.),0.,1.)*PI
+ return Vector3(cos(u),sin(u)*.66+.03,sin(u)*.75).normalized()
+var el=40.
+var toward=Vector3.UP
+var eyes=1.
+var clear=1.
+# How much of the sun clears the hills from where you stand.
+func open_to(way):
+ var M=land().map
+ if not M.home: return 1.
+ var best=1.
+ var far=30.
+ for i in 14:
+  var p=ctx.cam.global_position+way*far
+  best=minf(best,.5+(p.y-M.soil(p))/(far*.05+3.))
+  far*=1.38
+ return clampf(best,0.,1.)
 
 func mix(k,t):
  return lerp(DAY.get(k),NIGHT.get(k),t)
@@ -497,45 +625,91 @@ func paint():
  var t=smoothstep(0.,1.,turn)
  var tubes=ctx.nv.gain
  var e=ctx.env
- # The sun goes all the way down before the moon comes up.
- var moon=turn>=.5
- var look=NIGHT if moon else DAY
- var height=smoothstep(0.,.42,absf(turn-.5))
- put(ctx.sun,"rotation_degrees",Vector3(lerpf(-3.,look.angle.x,height),look.angle.y,0))
- var low=Color("ff7a3a") if not moon else look.color
- put(ctx.sun,"light_color",low.lerp(look.color,height))
- put(ctx.sun,"light_energy",look.energy*height*lerpf(1.,look.tube_sun,tubes))
- put(ctx.sun,"light_angular_distance",look.softness)
- put(ctx.sun,"light_indirect_energy",look.bounce)
- put(ctx.sun,"light_volumetric_fog_energy",look.shafts)
- put(ctx.sun,"shadow_opacity",look.shadow_opacity)
+ var h=hour()
+ var s=sun_way(h)
+ clear=move_toward(clear,open_to(toward),ctx.get_process_delta_time()*.8)
+ el=rad_to_deg(asin(s.y))
+ var m=moon_way(h)
+ var morning=s.x>0.
+ var moon=el<-3.5
+ var low=1.-smoothstep(4.,24.,absf(el+1.))
+ var height=smoothstep(-1.,6.,el)
+ toward=m if moon else Vector3(s.x,maxf(s.y,.022),s.z).normalized()
+ ctx.sun.global_basis=Basis.looking_at(-toward,Vector3.UP)
+ var strength=NIGHT.energy*1.9*smoothstep(-3.5,-9.,el) if moon else air(el,5)*smoothstep(-1.2,1.,el)
+ put(ctx.sun,"light_color",NIGHT.color if moon else air(el,4))
+ put(ctx.sun,"light_energy",strength*lerpf(1.,mix("tube_sun",t)*lerpf(1.,.55,t),tubes))
+ put(ctx.sun,"light_angular_distance",.45 if moon else .55)
+ put(ctx.sun,"light_indirect_energy",1.)
+ put(ctx.sun,"light_volumetric_fog_energy",(NIGHT.shafts if moon else lerpf(.8,.75,low))*lerpf(.12,1.,clear))
+ put(ctx.sun,"shadow_opacity",.95 if moon else 1.)
  var sky=e.sky.sky_material
- # The sky itself only changes while the day is turning: redrawing it costs.
- for k in ["zenith","horizon","halo"]:
-  var c=mix(k,t)
-  if k!="zenith": c=c.lerp(Color("ff6a3c") if k=="halo" else Color("e8855a"),(1.-height)*.55)
-  put(sky,k,rgb(c))
- put(sky,"stars",mix("stars",smoothstep(.55,1.,turn)))
- put(sky,"moon",float(moon))
- put(sky,"disc",smoothstep(.05,.3,height))
- put(e,"ambient_light_energy",mix("sky_fill",t)*lerpf(1.,mix("tube_sky",t),tubes))
- put(bounce,"light_color",mix("ground_color",t))
- put(bounce,"light_energy",mix("ground_energy",t)*maxf(height,.2))
+ var hor=air(el,2)
+ var halo=air(el,3)
+ # Mornings are pink and misty, evenings orange and clear.
+ if morning:
+  hor=hor.lerp(Color("f0a0a0") if el<6. else hor,low*.45)
+  halo=halo.lerp(Color("ffb08a"),low*.35)
+ put(sky,"zenith",rgb(air(el,1)))
+ put(sky,"horizon",rgb(hor))
+ put(sky,"halo",rgb(halo))
+ put(sky,"veil",rgb(air(el,11)))
+ put(sky,"to_sun",s)
+ put(sky,"to_moon",m)
+ put(sky,"low",snappedf(low,.01))
+ put(sky,"drift",snappedf(ctx.elapsed*.0016,.0004))
+ put(sky,"stars",snappedf(smoothstep(-4.,-12.,el),.01))
+ put(sky,"moon",snappedf(smoothstep(-2.,-9.,el),.01))
+ put(sky,"disc",smoothstep(-3.,-.5,el))
+ # Eyes get used to the dark of a room, and to the glare outside after it.
+ var inside=1. if land().map.indoors(ctx.origin) else 0.
+ eyes=move_toward(eyes,lerpf(1.,1.45,inside*(1.-t)),ctx.get_process_delta_time()*.5)
+ put(e,"ambient_light_energy",air(el,6)*(1. if land().map.home else lerpf(2.1 if ctx.level_id==1 else 1.5,1.,t))*lerpf(1.,mix("tube_sky",t)*lerpf(1.,.6,t),tubes))
+ # Shade is lit by the blue above, not by the fire at the horizon.
+ put(e,"ambient_light_sky_contribution",lerpf(lerpf(.42,.34,low),1.,t))
+ put(e,"ambient_light_color",Color("b4bccc").lerp(Color("8a9ccc"),low))
+ put(bounce,"light_color",Color("c9b27a").lerp(NIGHT.ground_color,t))
+ put(bounce,"light_energy",lerpf(NIGHT.ground_energy,.10+.34*height,1.-t))
  put(bounce,"visible",true)
- put(e,"fog_light_color",mix("air_color",t).lerp(Color("d9795a"),(1.-height)*.4*(1.-t)))
- put(e,"fog_density",mix("distance_haze",t)*land().map.clear_air())
- put(e,"fog_aerial_perspective",mix("sky_in_haze",t))
- put(e,"volumetric_fog_density",mix("volume_haze",t))
- put(e,"volumetric_fog_albedo",mix("volume_color",t))
- var mist=mix("ground_mist",t)
- for m in mists: put(m.material,"density",mist)
- put(e,"tonemap_exposure",lerpf(mix("exposure",t),mix("tube_exposure",t),tubes))
- put(e,"adjustment_contrast",mix("contrast",t))
- put(e,"adjustment_saturation",mix("saturation",t))
- put(e,"glow_intensity",mix("glow",t))
+ # Light comes back up from the sunny side of the ground.
+ bounce.global_basis=Basis.looking_at(Vector3(-toward.x*.5,.8,-toward.z*.5).normalized(),Vector3.FORWARD)
+ var thick=land().map.clear_air()
+ var mist=(1.7 if morning else 1.)*lerpf(1.,1.3,low)
+ put(e,"fog_light_color",air(el,7).lerp(hor,.12))
+ put(e,"fog_density",air(el,8)*thick*mist)
+ put(e,"fog_aerial_perspective",lerpf(.62,.5,t))
+ put(e,"volumetric_fog_density",air(el,9)*mist*(1. if land().map.home else 1.25))
+ put(e,"volumetric_fog_albedo",air(el,10))
+ if land().map.home:
+  # Fog lies on the water and in the low ground until the sun burns it off.
+  put(e,"fog_height",lerpf(-31.,-13.,low if morning or el<0. else low*.3))
+  put(e,"fog_height_density",.055*(low if morning or el<0. else low*.3)+.0)
+ for q in mists: put(q.material,"density",mix("ground_mist",t)+.02*low*float(morning))
+ put(e,"tonemap_exposure",lerpf(lerpf(.84,1.12,t)*eyes,mix("tube_exposure",t),tubes))
+ put(e,"adjustment_contrast",lerpf(1.18,1.08,t))
+ put(e,"adjustment_saturation",lerpf(lerpf(1.28,1.26,low),1.16,t))
+ put(e,"glow_intensity",lerpf(lerpf(.30,.36,low),.8,t))
  if tubes>0.:
   ctx.nv.overlay.material.set_shader_parameter("daylight",1.-t)
   ctx.nv.overlay.material.set_shader_parameter("own_beam",false)
+ if is_instance_valid(glass):
+  glass.visible=tubes<=0.
+  var g=glass.material
+  var ahead=-ctx.cam.global_basis.z
+  var facing=ahead.dot(toward)
+  var at=Vector2(.5,.5)
+  if facing>.05:
+   var view=ctx.get_viewport().get_visible_rect().size
+   at=ctx.cam.unproject_position(ctx.cam.global_position+toward*900.)/view
+  g.set_shader_parameter("sun",at)
+  g.set_shader_parameter("beams",(0. if moon or step==0 else smoothstep(.15,.75,facing)*lerpf(.45,1.,low)*smoothstep(-1.5,2.,el)*(1.-inside*.4)*lerpf(.15,1.,clear)))
+  g.set_shader_parameter("taps",[8,12,18,26][step])
+  put(g,"tint",Vector3(halo.r,halo.g,halo.b))
+  put(g,"shade",Vector3(.93,.98,1.07).lerp(Vector3(.90,.96,1.12),low).lerp(Vector3(.95,.99,1.06),t))
+  put(g,"light",Vector3(1.02,1.0,.965).lerp(Vector3(1.05,.995,.93),low).lerp(Vector3.ONE,t))
+  put(g,"rim",lerpf(.22,.32,maxf(low,t)))
+  put(g,"grain",lerpf(.016,.034,t))
+  put(g,"dark",t)
  # Lamps, eased back behind the goggles so they do not wash them out.
  var on=mix("lamps",smoothstep(.35,.8,turn))
  var ease_off=lerpf(1.,.3,tubes)
@@ -555,15 +729,16 @@ func paint():
   put(flies.material_override,"power",smoothstep(.4,1.,t)*ease_off)
  if embers: put(embers.material_override,"power",lerpf(1.,1.5,t)*ease_off)
  if cloud_mat:
-  put(cloud_mat,"lit",rgb(mix("cloud_lit",t).lerp(Color("ff9a6a"),(1.-height)*.6*(1.-t*.7))))
-  put(cloud_mat,"shade",rgb(mix("cloud_shade",t)))
-  put(cloud_mat,"far",rgb(mix("horizon",t)))
+  put(cloud_mat,"lit",rgb(air(el,12)))
+  put(cloud_mat,"shade",rgb(air(el,13)))
+  put(cloud_mat,"far",rgb(hor))
   put(cloud_mat,"toward",ctx.sun.global_basis.z)
   clouds.rotation.y=ctx.elapsed*.0016
   if land().map.home:
    clouds.scale=Vector3.ONE*7.
    clouds.position=Vector3(ctx.cam.global_position.x,30.,ctx.cam.global_position.z)
- for m in [land().skin,land().near_skin,land().living]: put(m,"cover",.6*height*(1.-t))
+ for w in [land().skin,land().near_skin,land().living]+land().coats.values():
+  put(w,"cover",.55*height*(1.-t))
  var cars=land().trucks
  dash.visible=t>.3 and cars.me!=null and cars.seat!=0
  if dash.visible:

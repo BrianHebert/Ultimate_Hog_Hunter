@@ -38,7 +38,7 @@ var smash={}
 var flying=[]
 var coming=[]            # traffic on the far side
 var first=0              # where the pool starts in the list of trucks
-var stop=0
+var part_no=0
 var best=0.
 var clear_for=0.
 var next_car=4.
@@ -66,16 +66,16 @@ func level(_id):
  tip="GET IN THE TRUCK   /   DRIVE TO TOWN"
  grass=[Color("93b25c"),Color("8aaa55"),Color("9cb862")]
  shape()
- stop=0
+ part_no=0
  set_out()
 
 # Where you and the truck stand for the stretch you are on.
 func set_out():
- var s=STOPS[stop][0]
+ var s=STOPS[part_no][0]
  var h=heading(s)
  var p=at(s,0.)
  parked=[[p,h,ctx.armored]]
- start=at(s+3.,-4.) if stop==0 else at(s,-3.)
+ start=at(s+3.,-4.) if part_no==0 else at(s,-3.)
  start_yaw=h
 
 func sky(): return lerpf(0.,.13,smoothstep(1500.,6000.,best))
@@ -840,7 +840,7 @@ func begin():
  super.begin()
  ctx.cam.far=900.
  fill_pool()
- if stop==0: ctx.say("THEY KNOW YOU HAVE THE TRUCK   /   GET TO TOWN",6.)
+ if part_no==0: ctx.say("THEY KNOW YOU HAVE THE TRUCK   /   GET TO TOWN",6.)
 
 func fill_pool():
  var T=land().trucks
@@ -934,7 +934,7 @@ func call_car(dt):
   if (t.behind>3. and gap<-80.) or t.behind>12.: land().trucks.rest(t)
   elif t.age>4. and awake(t) and gap<-260.: land().trucks.rest(t)
  if best<140. or done>0. or best>GOAL-130.: return
- var heat_now=HEAT[stop]
+ var heat_now=HEAT[part_no]
  next_car-=dt
  if next_car<=0. and prey[2]!=null:
   next_car=1.
@@ -1404,9 +1404,9 @@ func tick(dt):
  if s>-1e8: best=maxf(best,minf(s,GOAL+5.))
  if ctx.party.active and not wire().boss(): pass
  else:
-  while stop<STOPS.size()-1 and best>=STOPS[stop+1][0]:
-   stop+=1
-   ctx.data.getaway=maxi(int(ctx.data.get("getaway",0)),stop)
+  while part_no<STOPS.size()-1 and best>=STOPS[part_no+1][0]:
+   part_no+=1
+   ctx.data.getaway=maxi(int(ctx.data.get("getaway",0)),part_no)
  if wire().boss():
   hand_out()
   call_car(dt)
@@ -1522,7 +1522,7 @@ func restart():
  for e in L.actors.duplicate(): L.bury(e)
  L.foes.list.clear()
  thrown.clear()
- best=STOPS[stop][0]
+ best=STOPS[part_no][0]
  set_out()
  T.reset()
  fill_pool()
@@ -1549,17 +1549,17 @@ func restart():
  ctx.speed=Vector3.ZERO
  ctx.vertical=0.
  ctx.ammo=ctx.profile.cap()
- ctx.say("TRY AGAIN   /   "+STOPS[stop][1],3.)
+ ctx.say("TRY AGAIN   /   "+STOPS[part_no][1],3.)
  if not ctx.party.active and T.trucks.size(): T.enter(T.trucks[0],1)
 
-func snapshot(): return [stop,best,tries,shut,done,downed]
+func snapshot(): return [part_no,best,tries,shut,done,downed]
 
 func receive(s):
  if s[2]!=tries:
   tries=s[2]
-  stop=s[0]
+  part_no=s[0]
   restart()
- stop=s[0]
+ part_no=s[0]
  best=maxf(best,s[1])
  done=s[4]
  downed=s[5]
@@ -1576,7 +1576,7 @@ func left(): return chasing()
 
 func hud():
  ctx.rect(25,23,300,70,ctx.INK)
- ctx.txt(41,44,STOPS[stop][1],16,ctx.MINT)
+ ctx.txt(41,44,STOPS[part_no][1],16,ctx.MINT)
  var n=chasing()
  ctx.txt(41,65,"%.1f KM TO TOWN"%(maxf(0.,GOAL-best)/1000.),14)
  ctx.txt(192,65,"%d ON YOUR TAIL"%n if n else "ROAD CLEAR",14,ctx.GOLD if n else ctx.WHITE)
