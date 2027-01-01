@@ -250,7 +250,7 @@ float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dot
  coats[sort]=m
  return m
 
-const GROWN=["pine","birch","dead","apple","bush","oak","giant","cypress","burnt","juniper","rock","redrock","mossrock","crag","spire","fern","thicket","hedge","drywall","stump","fallen"]
+const GROWN=["pine","snowpine","palm","mega","cactus","birch","dead","apple","bush","oak","giant","cypress","burnt","juniper","rock","redrock","mossrock","crag","spire","fern","thicket","hedge","drywall","stump","fallen"]
 const WOODEN=["lodge","garage","cabin","barn","farmhouse","bench","fence","wfence","workbench","wardrobe","bookcase","maptable","logs","logpile","sawbuck","dock","sign","table","shack","stand","lookout","gunwall","trophy","plinth","stall","trough","stilt"]
 const RUSTY=["silo","tractor","genset","machine","windmill","barrel","hopper"]
 func coat_for(id):
@@ -663,7 +663,9 @@ func pads_near(p):
 func slide(p,r):
  for q in pads_near(p):
   var flat=Vector2(p.x,p.z)
-  if q.size()==2:
+  if q.size()==3 or q.size()==7:
+   if p.y<q[-1]-1.3 or p.y>q[-1]+4.: continue
+  if q.size()<4:
    var gap=flat-q[0]
    var need=q[1]+r
    if gap.length_squared()<need*need and gap.length_squared()>.00001:

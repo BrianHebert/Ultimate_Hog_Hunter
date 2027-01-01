@@ -95,7 +95,7 @@ func stop():
 func chart():
  obstacles=[]
  for q in land().pads:
-  if q.size()==2:
+  if q.size()<4:
    obstacles.append([q[0],maxf(.18,q[1]*.8)])
    continue
   var half=q[5]

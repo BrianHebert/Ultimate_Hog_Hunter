@@ -26,6 +26,7 @@ var grass=[Color("8fae58"),Color("86a552"),Color("98b45f")]
 var dirt=Color("c6a26b")
 var free_look=5.         # how long the opening tip stays up
 var tip="1-9   GUNS     /     TAB   PARTS"
+var deck_near={}         # the same by squares of 16 m
 var decks=[]             # [inverse transform, half size, floor height] you can stand on
 var ladders=[]           # [foot, top] and E goes up or down
 var water=[]             # [middle, radius, surface height]
@@ -110,13 +111,20 @@ func bed(p): return height(p)
 
 func deck(p):
  var y=-INF
- for d in decks:
+ for d in deck_near.get(Vector2i(floori(p.x/16.),floori(p.z/16.)),[]):
   var l=d[0]*Vector3(p.x,0,p.z)
   if absf(l.x)<d[1].x and absf(l.z)<d[1].y and p.y>d[2]-.45: y=maxf(y,d[2])
  return y
 
 func add_deck(at,yaw,half_size,y):
- decks.append([Transform3D(Basis(Vector3.UP,yaw),Vector3(at.x,0,at.z)).affine_inverse(),half_size,y])
+ var d=[Transform3D(Basis(Vector3.UP,yaw),Vector3(at.x,0,at.z)).affine_inverse(),half_size,y]
+ decks.append(d)
+ var far=half_size.length()
+ for x in range(floori((at.x-far)/16.),floori((at.x+far)/16.)+1):
+  for z in range(floori((at.z-far)/16.),floori((at.z+far)/16.)+1):
+   var k=Vector2i(x,z)
+   if not deck_near.has(k): deck_near[k]=[]
+   deck_near[k].append(d)
 
 # Still water with flat facets that catch the sky.
 func pool(middle,radius,y):

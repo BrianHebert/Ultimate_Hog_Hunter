@@ -18,7 +18,7 @@ const SIDE=44            # chunks along one edge
 const SEE=3              # chunks with full trees around the eye
 const PAVED=19
 const MUD=18
-const AREAS=["THE RIDGES","THE HIGH NORTH","TITAN WOOD","THE PEAKS","THE MEADOWS","HOME","THE RED HOLLOWS","HOGWALLOW SWAMP","THE BURN","THE GIANTS","PORTER CITY","LONG LAKE","CREEK CANYON","FORT GRUNT","OLD FAIRGROUND","THE QUARRY","DAM LAKE"]
+const AREAS=["THE RIDGES","THE HIGH NORTH","TITAN WOOD","THE PEAKS","THE MEADOWS","HOME","THE RED HOLLOWS","HOGWALLOW SWAMP","THE BURN","THE GIANTS","PORTER CITY","LONG LAKE","CREEK CANYON","FORT GRUNT","OLD FAIRGROUND","THE QUARRY","DAM LAKE","DRY GULCH","FROSTBITE","KNOTHOLE","MUDWATER","CLOVER HILL","TUSKHEIM","THE SEA"]
 static var store={}
 var tall:PackedFloat32Array
 var hue:PackedByteArray
@@ -95,9 +95,10 @@ func height(p):
 
 # The mountain lake behind the dam stands higher than all the rest.
 var tarn=[]
+var tarn_cells={}         # eight metre squares the mountain lake covers
 var pond_near={}          # 64 m square -> ponds in it, each at its own height
 func water_level(p):
- if tarn and Vector2((p.x-tarn[0].x)/203.,(p.z-tarn[0].z)/152.).length()<1.3: return tarn[1]
+ if tarn and absf(p.x-tarn[0].x)<tarn[2] and absf(p.z-tarn[0].z)<tarn[3] and tarn_cells.has(Vector2i(floori((p.x+OFF.x)/8.),floori((p.z+OFF.y)/8.))): return tarn[1]
  if pond_near:
   for q in pond_near.get(Vector2i(floori(p.x/64.),floori(p.z/64.)),[]):
    if Vector2(p.x-q[0].x,p.z-q[0].z).length()<q[1]*1.25: return q[2]
@@ -167,7 +168,8 @@ func open_ground(p,gap):
 
 func places():
  var out=[["LODGE",Vector3.ZERO]]
- for k in [["town","PORTER CITY"],["gas","GAS"],["farm1","FARM"],["farm2","FARM"],["farm3","FARM"],["dock","PIER"],["mine","OLD MINE"],["clearing","STONE RING"],["tower3","OBSERVATORY"],["fort","FORT GRUNT"],["fair","FAIRGROUND"],["pit","QUARRY"],["mill","SAWMILL"],["bog","SWAMP"],["plane","CRASH SITE"],["ruin","RUINS"],["trailhead","SKI LODGE"],["park","TRAILERS"],["motel","MOTEL"]]: out.append([k[1],sites[k[0]][0]])
+ for k in [["town","PORTER CITY"],["gas","GAS"],["farm1","FARM"],["farm2","FARM"],["farm3","FARM"],["dock","PIER"],["mine","OLD MINE"],["clearing","STONE RING"],["tower3","OBSERVATORY"],["fort","FORT GRUNT"],["fair","FAIRGROUND"],["pit","QUARRY"],["mill","SAWMILL"],["bog","SWAMP"],["plane","CRASH SITE"],["ruin","RUINS"],["trailhead","SKI LODGE"],["park","TRAILERS"],["motel","MOTEL"],["west","DRY GULCH"],["frost","FROSTBITE"],["knot","KNOTHOLE"],["swamp","MUDWATER"],["vill","CLOVER HILL"],["hall","TUSKHEIM"]]: out.append([k[1],sites[k[0]][0]])
+ out.append(["THE DAM",Vector3(info.dam[0]-OFF.x,info.dam[5]-LEVEL,info.dam[1]-OFF.y)])
  return out
 
 # ---------------------------------------------------------------- drawing the ground
@@ -221,7 +223,10 @@ void fragment(){
  ivec2 iw=clamp(ivec2(floor(q+w*(1.-smoothstep(250.,420.,away)))),ivec2(0),ivec2(1407));
  int k=int(texelFetch(hue,iw,0).r);
  // Close by the roads are strips of their own, see pave().
- if((k==18||k==19)&&away<230.)k=20;
+ if((k==18||k==19)&&away<230.){
+  k=20;
+  for(int j=0;j<4;j++){int o=int(round(float(texelFetch(hue,clamp(iw+ivec2(j<2?3-6*j:0,j<2?0:3-6*(j-2)),ivec2(0),ivec2(1407)),0).r)*255.));if(o==9||(o>20&&o<24)){k=o;break;}}
+ }
  vec3 c=paint[k];
  // Red rock lies in bands, the same height everywhere.
  if(k==21||k==23){float t=fract(at.y/11.+.06*sin(at.x*.02)+.05*sin(at.z*.027));c=mix(mix(paint[21],paint[23],step(.38,t)),vec3(.86,.62,.44),step(.82,t));}
@@ -273,7 +278,7 @@ void fragment(){
  float away=length(at-CAMERA_POSITION_WORLD);
  n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(60.,700.,away)));
  NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
- float deep=level-(texture(tall,(at.xz+vec2(2400.,2392.)+2816.)/5632.).r-28.);
+ vec2 on=(at.xz+vec2(2400.,2392.)+2816.)/5632.;float deep=level-(texture(tall,on).r-28.);vec2 off=abs(on-.5);deep=mix(deep,14.,smoothstep(.492,.499,max(off.x,off.y)));
  ALBEDO=lin(mix(vec3(.43,.66,.64),vec3(.17,.38,.47),smoothstep(.2,6.,deep))+.03*fract(sin(dot(i,vec2(12.98,78.2)))*43758.5));
  vec2 bog=(at.xz+vec2(2400.,2392.)-vec2(-1774.,1154.))/vec2(620.,395.);ALBEDO=mix(ALBEDO,lin(vec3(.36,.42,.27)),.85*(1.-smoothstep(.75,1.15,length(bog))));
  ROUGHNESS=.14;METALLIC=.1;SPECULAR=.7;
@@ -361,7 +366,7 @@ func draw_ground():
   rings.append(n)
  lake=MeshInstance3D.new()
  lake.mesh=PlaneMesh.new()
- lake.mesh.size=Vector2(5632,5632)
+ lake.mesh.size=Vector2(24000,24000)
  var m=ShaderMaterial.new()
  m.shader=Shader.new()
  m.shader.code=LAKE
@@ -388,12 +393,12 @@ func follow_eye():
 
 # ---------------------------------------------------------------- trees, stones and solid ground
 
-const KINDS=["pine0","pine1","pine2","birch0","birch1","birch2","dead","rock0","rock1","rock2","bush","oak0","oak1","giant0","giant1","cypress","burnt0","burnt1","juniper","redrock0","redrock1","mossrock","fern","thicket","hedge","drywall","fence","wallow","rooted","tracks"]
+const KINDS=["pine0","pine1","pine2","birch0","birch1","birch2","dead","rock0","rock1","rock2","bush","oak0","oak1","giant0","giant1","cypress","burnt0","burnt1","juniper","redrock0","redrock1","mossrock","fern","thicket","hedge","drywall","fence","wallow","rooted","tracks","snowpine0","snowpine1","palm0"]
 const ROCKS=[7,8,9,19,20,21]
 const SOFT=[10,22,23,24,27,28,29]
 const LONG={25:Vector2(1.6,.28),26:Vector2(1.3,.1)}   # walls and fences, half their size
 const WIDTH={13:.2,14:.2,15:.2}      # how thick a trunk is for its size, .13 for the rest
-const LOOK=[0,0,0,1,1,1,-1,-1,-1,-1,-1,2,2,3,3,2,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1]    # which plain tree stands in for it far away
+const LOOK=[0,0,0,1,1,1,-1,-1,-1,-1,-1,2,2,3,3,2,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,5,5,-1]    # which plain tree stands in for it far away
 const BLOCK=4            # chunks along one edge of a far block
 const FAR=5              # blocks with plain trees around the eye
 var leaves={}            # chunk -> node with its trees
@@ -429,7 +434,7 @@ func grow(key):
  for i in range(first[c],first[c+1]):
   var t=thing(i)
   if not rows.has(t[1]): rows[t[1]]=PackedFloat32Array()
-  rows[t[1]].append_array(row12(t) if t[1]<27 else row_flat(t))
+  rows[t[1]].append_array(row12(t) if t[1]<27 or t[1]>29 else row_flat(t))
  return rows
 
 # Mud and tracks lie on the slope.
@@ -510,8 +515,8 @@ func into(cells,pad,far):
 
 # Buildings, wrecks, rails and all the rest come from the file. They are drawn in
 # batches and only get solid where somebody is.
-const FREE=["chair","fire","tyres"]
-const THIN={"streetlamp":.16,"mailbox":.2,"barrel":.32,"lantern":.1}
+const FREE=["wt_weed","chair","fire","tyres"]
+const THIN={"wt_lamp":.12,"ic_lamp":.35,"tr_lamp":.1,"sw_lamp":.12,"vi_lamp":.12,"hl_torch":.14,"cactus0":.35,"cactus1":.35,"mega0":3.,"mega1":3.,"streetlamp":.16,"mailbox":.2,"barrel":.32,"lantern":.1}
 var around_here={}       # chunk -> [[model, transform, walls, what it is made of]]
 # Everything out here knows where the sun is and which hills stand in front of it.
 func sun_to_all():
@@ -572,6 +577,9 @@ func worn(id):
  if k in ["stil","shac","cabi","logp","logs","fenc","benc","crat","sawb","stal"]: return land().coat(3)
  if k in ["hood","arch"]: return land().coat(8)
  if k in ["mono","rubb","bush"]: return land().coat(4)
+ k=id.substr(0,3)
+ if k in ["wt_","tr_","sw_","vi_","hl_","meg"]: return land().coat(3) if not id.begins_with("mega") else land().coat(4)
+ if id=="dam": return land().coat(1)
  return land().coat(0)
 
 func set_scene():
@@ -617,6 +625,9 @@ func set_scene():
     fine_print(L.lib[key[0]+"_far"][0],list,worn(key[0]),1100.,100.)
     continue
    if part.name in ["trim","leaf"] and key[1]>400.:
+    if key[0]=="dam" or key[0].begins_with("mega"):
+     fine_print(part,list,L.coat(4) if part.name=="leaf" else worn(key[0]),900.)
+     continue
     fine_print(part,list,L.coat(4) if part.name=="leaf" else worn(key[0]),185. if part.name=="trim" else 130.)
     continue
    var m=MultiMesh.new()
@@ -631,7 +642,7 @@ func set_scene():
    n.position=middle
    if key[1]<3000.: n.visibility_range_end=key[1]+({2600.:600.,1100.:300.,380.:160.}[key[1]])
 
-const MADE={"tank":"metal","hangar":"metal","engine":"metal","boxcar0":"metal","boxcar1":"metal","container0":"metal","container1":"metal","container2":"metal","pylon":"metal","radio":"metal","watertower":"metal","ferris":"metal","carousel":"wood","fuselage":"metal","wing":"metal","tail":"metal","digger":"metal","conveyor":"metal","liftpost":"metal","turbine":"metal","trailer0":"metal","trailer1":"metal","diner":"metal","stilt":"wood","sawmill":"wood","logstack":"wood","house0":"wood","house1":"wood","house2":"wood","house3":"wood","skilodge":"wood","boat":"wood","billboard0":"wood","billboard1":"wood","sandbags":"dirt","bushwall":"dirt","tentbig":"dirt"}
+const MADE={"dam":"stone","wt_saloon":"wood","wt_bank":"wood","wt_sheriff":"wood","wt_store":"wood","wt_hotel":"wood","wt_barber":"wood","wt_coffin":"wood","wt_house":"wood","wt_gun":"wood","wt_livery":"wood","wt_smith":"wood","wt_chapel":"wood","wt_tank":"wood","wt_gate":"wood","wt_gallows":"wood","wt_hitch":"wood","wt_wagon":"wood","wt_stage":"wood","wt_lamp":"wood","cactus0":"dirt","cactus1":"dirt","ic_igloo0":"dirt","ic_igloo1":"dirt","ic_hall":"dirt","ic_wall":"dirt","ic_man":"dirt","ic_gate":"stone","ic_tower":"stone","ic_hog":"stone","ic_sled":"wood","ic_rack":"wood","ic_shelter":"wood","mega0":"wood","mega1":"wood","tr_deck":"wood","tr_bridge":"wood","tr_hut0":"wood","tr_hut1":"wood","tr_hut2":"wood","tr_shop":"wood","tr_nest":"wood","tr_ladder16":"wood","tr_ladder10":"wood","tr_lamp":"wood","tr_sign":"wood","sw_walk":"wood","sw_plat":"wood","sw_hut0":"wood","sw_hut1":"wood","sw_bait":"wood","sw_bar":"wood","sw_boat":"wood","sw_traps":"wood","sw_net":"wood","sw_lamp":"wood","sw_gate":"wood","vi_cart":"wood","vi_sign":"wood","vi_hall":"wood","hl_mead":"wood","hl_long0":"wood","hl_long1":"wood","hl_wall":"wood","hl_gate":"wood","hl_tower":"wood","hl_ship":"wood","hl_torch":"wood","hl_rack":"wood","tank":"metal","hangar":"metal","engine":"metal","boxcar0":"metal","boxcar1":"metal","container0":"metal","container1":"metal","container2":"metal","pylon":"metal","radio":"metal","watertower":"metal","ferris":"metal","carousel":"wood","fuselage":"metal","wing":"metal","tail":"metal","digger":"metal","conveyor":"metal","liftpost":"metal","turbine":"metal","trailer0":"metal","trailer1":"metal","diner":"metal","stilt":"wood","sawmill":"wood","logstack":"wood","house0":"wood","house1":"wood","house2":"wood","house3":"wood","skilodge":"wood","boat":"wood","billboard0":"wood","billboard1":"wood","sandbags":"dirt","bushwall":"dirt","tentbig":"dirt"}
 
 # The power never quite went out in town. One lamp in three still burns, some badly.
 var flicker=[]
@@ -677,10 +688,89 @@ func burn():
   # Fires breathe, bad lamps cut out.
   k[0][1]=k[1]*(1.+k[2]*.5*(sin(s*9.)*.5+sin(s*14.3)*.5)) if k[2]<.9 else k[1]*(0. if sin(s*.9)+sin(s*2.7)+.5*sin(s*31.)>1.25 else 1.)
 
+# It always snows a little in the peaks: flakes that wrap around whoever looks.
+var flakes
+var snowing=0.
+func snowfall(dt):
+ var on=1. if paint_at(ctx.origin)==9 and area_at(ctx.origin) in [3,16,18] else 0.
+ snowing=move_toward(snowing,on,dt*.35)
+ if not is_instance_valid(flakes):
+  if snowing<=0.: return
+  var many_=MultiMesh.new()
+  many_.transform_format=MultiMesh.TRANSFORM_3D
+  many_.use_custom_data=true
+  var quad=QuadMesh.new()
+  quad.size=Vector2.ONE*.07
+  many_.mesh=quad
+  many_.instance_count=1400
+  var r=RandomNumberGenerator.new()
+  for i in 1400:
+   many_.set_instance_transform(i,Transform3D.IDENTITY)
+   many_.set_instance_custom_data(i,Color(r.randf(),r.randf(),r.randf(),r.randf()))
+  flakes=MultiMeshInstance3D.new()
+  flakes.multimesh=many_
+  flakes.custom_aabb=AABB(Vector3(-9000,-500,-9000),Vector3(18000,1500,18000))
+  var m=ShaderMaterial.new()
+  m.shader=Shader.new()
+  m.shader.code="""shader_type spatial;
+render_mode unshaded,shadows_disabled,cull_disabled,depth_draw_never;
+uniform float much=0.;uniform vec3 tint=vec3(1.);varying float a;
+void vertex(){
+ vec3 box=vec3(36.,18.,36.);vec3 p=INSTANCE_CUSTOM.xyz*box;float s=INSTANCE_CUSTOM.w;
+ p+=vec3(TIME*(.9+.5*s)+.5*sin(TIME*.8+s*40.),-TIME*(1.1+.8*s),TIME*.35+.5*cos(TIME*.7+s*31.));
+ vec3 c=CAMERA_POSITION_WORLD;p=mod(p-c+box*.5,box)-box*.5;
+ a=step(s,much)*(1.-smoothstep(9.,17.,length(p)))*smoothstep(.5,1.5,length(p));
+ vec3 v=(VIEW_MATRIX*vec4(c+p,1.)).xyz+vec3(VERTEX.xy*(.5+.7*s),0.);
+ POSITION=PROJECTION_MATRIX*vec4(v,1.);
+}
+void fragment(){vec2 q=UV-.5;ALBEDO=tint;ALPHA=a*.85*smoothstep(.5,.25,length(q));}"""
+  flakes.material_override=m
+  ctx.world.add_child(land().off(flakes))
+ flakes.visible=snowing>0.
+ var day=clampf(1.-land().lights.turn,.0,1.)
+ flakes.material_override.set_shader_parameter("much",snowing)
+ flakes.material_override.set_shader_parameter("tint",Vector3(.07,.09,.13).lerp(Vector3(.95,.97,1.),day))
+
 # Places to climb up to.
+func lamp_at(at,color,far,power):
+ var n=land().lights.omni(at,color,far,power)
+ n.distance_fade_begin=150.
+ n.distance_fade_length=50.
+
 func extras(id,xf):
  var yaw=xf.basis.get_euler().y
+ var y=xf.origin.y
  match id:
+  "tr_deck":
+   # Twelve corners are three oblong floors laid over each other.
+   for k in 6: add_deck(xf.origin,yaw+k*PI/6.,Vector2(9.15,2.6),y)
+  "tr_bridge": add_deck(xf.origin,yaw,Vector2(1.05,8.3),y)
+  "tr_nest": for k in 4: add_deck(xf.origin,yaw+k*PI/4.,Vector2(5.3,2.3),y)
+  "sw_walk": add_deck(xf.origin,yaw,Vector2(1.2,5.1),y)
+  "sw_plat": add_deck(xf.origin,yaw,Vector2(5.05,5.05),y)
+  "sw_hut0","sw_hut1","sw_bait","sw_bar":
+   var b={"sw_hut0":Vector2(3.3,3.5),"sw_hut1":Vector2(3.,3.3),"sw_bait":Vector2(3.6,3.6),"sw_bar":Vector2(4.8,4.3)}[id]
+   add_deck(xf*Vector3(0,0,-.9),yaw,b,y)
+   lamp_at(xf*Vector3(0,2.2,-b.y-.4),"ffc06a",9.,1.6)
+  "tr_ladder16","tr_ladder10":
+   var foot=xf*Vector3(0,0,-.55)
+   foot.y=soil(foot) if id=="tr_ladder16" else y
+   ladders.append([foot,xf*Vector3(0,16. if id=="tr_ladder16" else 10.,1.1)])
+  "wt_lamp": lamp_at(xf*Vector3(.6,2.4,0),"ffb55a",13.,2.4)
+  "ic_lamp": lamp_at(xf*Vector3(0,1.9,0),"ffc070",11.,1.8)
+  "tr_lamp": lamp_at(xf*Vector3(.45,1.8,0),"ffb860",11.,1.9)
+  "sw_lamp": lamp_at(xf*Vector3(.7,1.8,0),"b8ff8a",12.,1.9)
+  "vi_lamp": lamp_at(xf*Vector3(0,3.1,0),"ffd08a",14.,2.2)
+  "hl_torch":
+   lamp_at(xf*Vector3(0,2.9,0),"ff8c3a",13.,2.4)
+   flicker.append([land().lights.lamps.back(),2.4,.35,xf.origin.x])
+  "ic_hall","hl_mead":
+   lamp_at(xf*Vector3(0,2.2,0),"ff9a4a",17.,3.2)
+   flicker.append([land().lights.lamps.back(),3.2,.3,xf.origin.x])
+  "wt_saloon": lamp_at(xf*Vector3(0,3.,0),"ffb55a",13.,2.6)
+  "wt_smith": lamp_at(xf*Vector3(-1.9,1.9,1.),"ff7a2e",9.,2.2)
+  "dam":
+   for a in [-.75,-.25,.25,.75]: lamp_at(xf*Vector3(sin(a)*77.,5.,-cos(a)*77.),"ffdf9a",22.,3.)
   "streetlamp":
    street_lamp(xf)
   "fire":
@@ -743,13 +833,19 @@ func build_in(q,sorts,cells,rings):
  var size=xf.basis.x.length()
  if THIN.has(q[0]):
   var pad=[flat,THIN[q[0]]*size]
+  if xf.origin.y-soil(xf.origin)>1.6:
+   into(cells,[flat,pad[1],xf.origin.y],pad[1]+1.6)
+   return
   into(cells,pad,pad[1]+1.6)
   into(rings,pad,pad[1]+1.6)
   return
+ # What hangs in the trees or stands on piles is only in the way of people up there.
+ var up=xf.origin.y-soil(xf.origin)>1.6 and not q[0] in ["dam","watertower"]
  var back=xf.affine_inverse()
  for w in q[2]:
   var far=(w[0].abs()+w[1]).length()*size
-  into(cells,[flat,far,back,xf,w[0],w[1]],far+1.6)
+  into(cells,[flat,far,back,xf,w[0],w[1]]+([xf.origin.y] if up else []),far+1.6)
+  if up: continue
   var step=.55/size
   var nx=maxi(1,ceili(w[1].x*2./step))
   var nz=maxi(1,ceili(w[1].y*2./step))
@@ -1027,7 +1123,7 @@ func rails(list,q):
 
 # Far away a tree is two cones, and a whole block of forest is one drawing.
 func plant(key):
- var rows=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
+ var rows=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
  for cz in BLOCK:
   for cx in BLOCK:
    var c=(key.y*BLOCK+cz)*SIDE+key.x*BLOCK+cx
@@ -1076,11 +1172,11 @@ func finish(id,out):
    var root=Node3D.new()
    for kind in out:
     var name=KINDS[kind]
-    var n=many(land().lib[name][0].mesh,out[kind],land().coat_for(name) if kind<26 else land().skin)
+    var n=many(land().lib[name][0].mesh,out[kind],land().coat_for(name) if kind<26 or kind>29 else land().skin)
     root.add_child(n)
     if land().lib.has(name+"_far"):
      # All its leaves up close, the plain shape from a distance.
-     var reach=170. if kind<7 or kind in [11,12,13,14,15] else 130.
+     var reach=170. if kind<7 or kind in [11,12,13,14,15,30,31,32] else 130.
      n.visibility_range_end=reach
      n.visibility_range_end_margin=8.
      var far=many(land().lib[name+"_far"][0].mesh,out[kind],land().coat_for(name))
@@ -1123,7 +1219,7 @@ func finish(id,out):
    tarmac[key]=n
   "plant":
    var root=Node3D.new()
-   for k in 5:
+   for k in out.size():
     if not out[k].is_empty(): root.add_child(land().off(many(plain[k],out[k],plain_mat)))
    ctx.world.add_child(root)
    woods[key]=root
@@ -1214,7 +1310,7 @@ func prepare():
   var b=Vector3(.11,-.15,0).rotated(Vector3.UP,(i+1)*TAU/4.)
   var up=Vector3.UP*3.2
   trunk_tris.append_array([a,b,b+up,a,b+up,a+up])
- plain=[plain_tree(false),plain_tree(true),plain_crown(),plain_giant(),plain_hedge()]
+ plain=[plain_tree(false),plain_tree(true),plain_crown(),plain_giant(),plain_hedge(),plain_tree(false,true)]
  ready_grass()
  plain_mat=ShaderMaterial.new()
  plain_mat.shader=Shader.new()
@@ -1233,7 +1329,7 @@ void vertex(){
 }
 void fragment(){ALBEDO=lin(COLOR.rgb*tone)*mix(vec3(.48,.53,.61),vec3(1.),sunny);ROUGHNESS=.95;SPECULAR=.1;BACKLIGHT=ALBEDO*.35*sunny;}"""
 
-func plain_tree(round):
+func plain_tree(round,snow=false):
  var list=[]
  var cone=func(y0,y1,r,hue,n):
   for i in n:
@@ -1241,7 +1337,7 @@ func plain_tree(round):
    var b=Vector3(sin((i+1)*TAU/n)*r,y0,cos((i+1)*TAU/n)*r)
    list.append([a,Vector3(0,y1,0),b,hue.lightened(.03*(i%2))])
  # Colours are the average of the full models.
- var tone=mean("birch0" if round else "pine0")
+ var tone=mean("birch0" if round else ("snowpine0" if snow else "pine0"))
  if round:
   cone.call(2.4,4.,.95,tone,5)
   cone.call(2.4,1.2,.95,tone.darkened(.15),5)
@@ -1643,15 +1739,26 @@ var brook_mat
 func dam():
  var t=info.tarn
  tarn=[Vector3(t[0]-OFF.x,0,t[1]-OFF.y),t[4]-LEVEL]
+ tarn.append_array([t[2],t[3]])
+ tarn_cells={}
  var n=MeshInstance3D.new()
- var list=[]
- for i in 40: list.append([Vector3.ZERO,Vector3(sin(i*TAU/40.)*243.,0,cos(i*TAU/40.)*182.),Vector3(sin((i+1)*TAU/40.)*243.,0,cos((i+1)*TAU/40.)*182.),Color.WHITE])
- n.mesh=land().faces(list)
+ var v=PackedVector3Array()
+ for q in info.lakerows:
+  var z=q[0]*CELL-HALF-OFF.y
+  var a=q[1]*CELL-HALF-OFF.x
+  var b=q[2]*CELL-HALF-OFF.x
+  v.append_array([Vector3(a,0,z),Vector3(b,0,z),Vector3(b,0,z+CELL),Vector3(a,0,z),Vector3(b,0,z+CELL),Vector3(a,0,z+CELL)])
+  for x in range(floori((a+OFF.x)/8.),floori((b+OFF.x-.1)/8.)+1): tarn_cells[Vector2i(x,floori((z+OFF.y+.1)/8.))]=true
+ var arr=[]
+ arr.resize(Mesh.ARRAY_MAX)
+ arr[Mesh.ARRAY_VERTEX]=v
+ n.mesh=ArrayMesh.new()
+ n.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
  n.material_override=lake.material_override.duplicate()
  n.material_override.set_shader_parameter("level",tarn[1])
  n.set_meta("id","skyline")
  ctx.world.add_child(land().off(n))
- n.position=tarn[0]+Vector3.UP*tarn[1]
+ n.position=Vector3.UP*tarn[1]
  pond_near={}
  for q in info.ponds:
   var c=Vector3(q[0]-OFF.x,0,q[1]-OFF.y)
@@ -1695,61 +1802,24 @@ void fragment(){
  ALBEDO=mix(vec3(.09,.25,.30),vec3(.35,.60,.62),b*.5+.2)+step(.93,a)*.35;ROUGHNESS=.2;SPECULAR=.6;ALPHA=.82;
 }"""
  # Down the canyon from the lake until the ground drops away.
+ # The wall is one big model bent on a circle; on top of it runs a road.
  var creek=info.creek
- var head=Vector3(creek[0][0]-OFF.x,0,creek[0][1]-OFF.y)
- var out=((head-tarn[0])*Vector3(1,0,1)).normalized()
- var at=tarn[0]+out*178.
- for i in 120:
-  if soil(at)<tarn[1]-14.: break
-  at+=out*4.
- var top=tarn[1]+2.6
- var across=out.cross(Vector3.UP)
- var ends=[0.,0.]
- for s in 2:
-  for i in 60:
-   ends[s]=i*4.
-   if soil(at+across*(i*4.)*(1. if s else -1.)+out*8.)>top-1.: break
- var spots=[]
- var many_=14
- for i in many_+1:
-  var u=lerpf(-ends[0]-6.,ends[1]+6.,float(i)/many_)
-  var w=u/maxf(1.,maxf(ends[0],ends[1])+6.)
-  spots.append(at+across*u-out*(1.-w*w)*-14.)
- var wall=[]
- for i in many_:
-  var a=spots[i]
-  var b=spots[i+1]
-  var low=minf(soil(a+out*6.),soil(b+out*6.))-6.
-  var d=(b-a).normalized()
-  var side=d.cross(Vector3.UP)
-  if side.dot(out)<0.: side=-side
-  var c=Color("b3b0a6").darkened(.05*(i%2))
-  for k in 5:
-   var h0=lerpf(low,top,k/5.)
-   var h1=lerpf(low,top,(k+1)/5.)
-   var f0=side*(3.+9.*pow(1.-k/5.,1.6))
-   var f1=side*(3.+9.*pow(1.-(k+1)/5.,1.6))
-   var q=[Vector3(a.x,h0,a.z)+f0,Vector3(b.x,h0,b.z)+f0,Vector3(b.x,h1,b.z)+f1,Vector3(a.x,h1,a.z)+f1]
-   wall.append([q[0],q[1],q[2],c.darkened(.03*k)])
-   wall.append([q[0],q[2],q[3],c.darkened(.03*k)])
-  var t0=Vector3(a.x,top,a.z)
-  var t1=Vector3(b.x,top,b.z)
-  wall.append([t0+side*3.,t1+side*3.,t1-side*3.,Color("8f8d86")])
-  wall.append([t0+side*3.,t1-side*3.,t0-side*3.,Color("8f8d86")])
-  wall.append([t0-side*3.,t1-side*3.,t1-side*3.+Vector3.DOWN*30.,c])
-  wall.append([t0-side*3.,t1-side*3.+Vector3.DOWN*30.,t0-side*3.+Vector3.DOWN*30.,c])
-  for s in [-2.8,2.8]: plank((t0+t1)*.5+side*s+Vector3.UP*.5,Vector3(.3,1.,a.distance_to(b)+.2),Color("9c9a92"),Basis.looking_at(d))
+ var D=info.dam
+ var mid=Vector3(D[2]-OFF.x,0,D[3]-OFF.y)
+ var ax=(mid-Vector3(D[0]-OFF.x,0,D[1]-OFF.y)).normalized()
+ var aside=ax.cross(Vector3.UP)
+ var crest=D[5]-LEVEL+.05
+ var onit=func(a,r): return mid-ax*r*cos(a)+aside*r*sin(a)
+ var n_=18
+ for i in n_:
+  var a=onit.call(lerpf(-1.12,1.12,float(i)/n_),D[4]-1.5)
+  var b=onit.call(lerpf(-1.12,1.12,float(i+1)/n_),D[4]-1.5)
   var m=(a+b)*.5
-  spans.append([Transform3D(Basis(Vector3.UP,atan2(d.x,d.z)),Vector3(m.x,0,m.z)).affine_inverse(),3.,a.distance_to(b)*.5+.3,top,top])
-  land().block(Vector3(m.x,(low+top)*.5,m.z),Vector3(6.,top-low,a.distance_to(b)),atan2(d.x,d.z),1|land().SHOT)
- var n2=MeshInstance3D.new()
- n2.mesh=land().faces(wall)
- n2.material_override=land().skin
- ctx.world.add_child(land().lights.fixed_part(n2))
- # It spills where the wall is tallest.
- var mid=spots[0]
- for q in spots: if soil(q+out*16.)<soil(mid+out*16.): mid=q
- for u in [-7.,0.,7.]: waterfall(mid+across*u+out*15.,out,4.6,top-3.,11.)
+  spans.append([Transform3D(Basis(Vector3.UP,atan2(b.x-a.x,b.z-a.z)),m).affine_inverse(),3.35,a.distance_to(b)*.5+.35,crest,crest])
+ # It spills through the three gates in the middle.
+ for a in [-.14,0.,.14]:
+  var way=(mid-onit.call(a,D[4])).normalized()
+  waterfall(onit.call(a,D[4]-31.),way,7.5,crest-13.2,25.)
  # Two more pour over the canyon rim further down.
  var poured=0
  for i in range(8,creek.size()-4):
@@ -2078,6 +2148,7 @@ func tick(dt):
  sun_to_all()
  burn()
  grass_mat.set_shader_parameter("who",ctx.origin)
+ snowfall(dt)
  grass_mat.set_shader_parameter("cover",land().skin.get_shader_parameter("cover") if land().skin.get_shader_parameter("cover")!=null else 0.)
  var more=[.4,.7,1.,1.35][land().lights.step]
  if more!=thick:
