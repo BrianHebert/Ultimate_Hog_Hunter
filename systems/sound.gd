@@ -266,7 +266,7 @@ func surface(p):
  var m=map()
  if m==null: return "grass"
  if m.wet(p+Vector3.UP*.05)>0.: return "water"
- if m.hub:
+ if m.hub or m.home:
   if m.indoors(p): return "wood"
   if absf(p.x-18.)<6.4 and absf(p.z-2.2)<5.: return "stone"
  if m.deck(p)>m.height(p)+.12: return "wood"
@@ -357,7 +357,7 @@ func footstep(low,run):
 func inside():
  var L=ctx.lowland
  if not L.active(): return false
- return (L.trucks.seat!=0 and not L.trucks.chase) or (L.map and L.map.hub and L.map.indoors(ctx.origin))
+ return (L.trucks.seat!=0 and not L.trucks.chase) or (L.map and L.map.indoors(ctx.origin))
 
 func body_noise(dt):
  var L=ctx.lowland
@@ -684,6 +684,7 @@ const AIR={
  "BASICS HOG HUNTING":[["bed_field",.9,.8],["bed_birds",.6,0.],["bed_night",0.,.9]],
  "TRAINING RANGE":[["bed_field",.9,.8],["bed_birds",.6,0.],["bed_night",0.,.9]],
  "TEST MEADOW":[["bed_forest",.8,.7],["bed_birds",.8,0.],["bed_night",0.,1.]],
+ "HOG COUNTRY":[["bed_forest",.9,.8],["bed_birds",.8,0.],["bed_night",0.,1.]],
  "HIGH PORCH":[["bed_forest",.8,.8],["bed_birds",.7,0.],["bed_night",0.,.9]]}
 
 func bed(id,to,dt,quick=1.5):
@@ -703,7 +704,7 @@ func surroundings(dt):
  var want={}
  if m and ctx.mode in ["hunt","menu"]:
   var night=clampf(m.sky(),0.,1.)
-  var indoor=m.hub and m.indoors(ctx.origin)
+  var indoor=m.indoors(ctx.origin)
   var shut=.3 if inside() and not indoor else (.35 if indoor else 1.)
   gale=.8+.2*sin(now*.13)+.12*sin(now*.31+1.)
   for row in AIR.get(m.title,AIR["TEST MEADOW"]):
@@ -729,7 +730,7 @@ func arrive(m):
  fires=[]
  for n in ctx.world.find_children("*","MeshInstance3D",true,false):
   if n.get_meta("id","")=="flame": fires.append(attach("fire",n,3.2,34.,"Landscape",-20.))
- if m.title in ["TEST MEADOW","HIGH PORCH","BRISTLE RIDGE","NIGHT RIDGE"] and fires.is_empty() and is_instance_valid(ctx.lowland.flame): fires.append(attach("fire",ctx.lowland.flame,3.2,34.,"Landscape",-20.))
+ if m.title in ["TEST MEADOW","HIGH PORCH","HOG COUNTRY","BRISTLE RIDGE","NIGHT RIDGE"] and fires.is_empty() and is_instance_valid(ctx.lowland.flame): fires.append(attach("fire",ctx.lowland.flame,3.2,34.,"Landscape",-20.))
  for w in m.water:
   var n=Node3D.new()
   ctx.world.add_child(n)

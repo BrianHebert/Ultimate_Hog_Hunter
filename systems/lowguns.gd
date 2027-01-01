@@ -158,6 +158,22 @@ func stop():
  emitter=null
  kits=[]
 
+# After work on the bench: the new parts on, every magazine full.
+func refit():
+ for i in 9:
+  var row=ctx.data.kits[i].duplicate()
+  while row.size()<6: row.append(0)
+  for s in 6:
+   if fixed(i,s): row[s]=2 if i==5 and s==3 else 0
+  kits[i]=row
+  mags[i]=cap(i)
+ chambers=[1,1,1,1,1,1]
+ twin=[true,true]
+ var K=ctx.lowland.kit
+ K.own=ctx.lowland.map.loadout()
+ K.tool=""
+ equip(id if id in K.own else K.own[0])
+
 func mesh(m,parent):
  var n=MeshInstance3D.new()
  n.mesh=m

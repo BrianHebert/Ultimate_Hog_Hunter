@@ -120,6 +120,54 @@ func begin():
  M.start=g.origin
  M.start_yaw=g.yaw
 
+# The world you are already in gets names for everything, so friends can hear about it.
+func open_up():
+ syringe()
+ for e in L().actors:
+  e.erase("nid")
+  born(e,e.home)
+ scores[1]=0
+
+# Everybody is gone, you play on alone.
+func close_up():
+ for e in L().actors: e.erase("nid")
+ if L().down>0.: L().down=minf(L().down,2.)
+
+# Somebody came in while the others are already out there.
+func welcome(id):
+ scores[id]=0
+ for e in L().actors:
+  if not e.has("nid"): continue
+  to(id,"spawned",[e.nid,[e.kind,e.p.x,e.p.z],{}])
+  for name in e.parts: if e.parts[name].lost: to(id,"happened",["sever",e.nid,name,Vector3.UP])
+  if e.dead: to(id,"happened",["kill",e.nid,Vector3.ZERO])
+  # Say once more where it lies.
+  e.still=0.
+ var T=L().trucks
+ for i in T.trucks.size():
+  T.trucks[i].quiet=0
+  for k in T.trucks[i].loose: to(id,"truck_do",[i,"lose_wheel",[k,Vector3.ZERO],1])
+
+# Hogs that go to sleep far away, or carcasses that are cleared up.
+func vanish(list):
+ var ids=[]
+ for e in list:
+  if e.has("nid"): ids.append(e.nid)
+  L().map.clean(e)
+ if ids and party.active: spread("vanished",[ids])
+
+func on_vanished(_from,ids):
+ for nid in ids:
+  gone[nid]=true
+  var e=by_id.get(nid)
+  if e: L().map.clean(e)
+
+# How far the closest hunter is, seen from above, alive or not.
+func nearest_flat(p):
+ var best=INF
+ for h in hunters(): best=minf(best,Vector2(h.p.x-p.x,h.p.z-p.z).length())
+ return best
+
 func clear():
  for id in mates.keys(): forget(id)
  by_id={}
@@ -397,12 +445,15 @@ func local_view():
 
 # Whoever is closest. Animals stick with a choice for a moment.
 func prey(e):
- if not party.active: return local_view()
+ if not party.active:
+  var h=local_view()
+  if L().map.sheltered(h.p): h.down=true
+  return h
  var list=hunters()
  var best=null
  var far=INF
  for h in list:
-  if h.down: continue
+  if h.down or L().map.sheltered(h.p): continue
   var d=h.p.distance_squared_to(e.p)*(.6 if e.get("prey",0)==h.id else 1.)
   if d<far:
    far=d
@@ -994,7 +1045,7 @@ func roll(t,fn,args,dice):
 
 func on_truck_do(_from,i,fn,args,dice):
  var T=L().trucks
- if i<0 or i>=T.trucks.size() or fn not in ["hit","shot_at","lose_wheel","bite","rammed","rebuild","set_gate","fit_wheel","flip","belt_full","shatter","wake","rest"]: return
+ if i<0 or i>=T.trucks.size() or fn not in ["hit","shot_at","lose_wheel","bite","rammed","rebuild","set_gate","fit_wheel","flip","belt_full","shatter","wake","rest","recall"]: return
  roll(T.trucks[i],fn,args,dice)
 
 # ---------------------------------------------------------------- every frame
@@ -1032,7 +1083,7 @@ func on_map(_from,state,earned):
 
 func hud():
  if not party.active or L().map==null: return
- var y=112 if L().map.title!="HARVEST FLATS" else 520
+ var y=130 if L().map.home else 112 if L().map.title!="HARVEST FLATS" else 520
  var ids=party.players.keys()
  ids.sort()
  for id in ids:

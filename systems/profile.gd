@@ -14,7 +14,7 @@ func save():
  if not ctx.testing(): FileAccess.open("user://ridge.save",FileAccess.WRITE).store_var(ctx.data)
 
 func kit():
- if ctx.lowland.active() and not ctx.lowland.map.hub and not ctx.lowland.arms.kits.is_empty(): return ctx.lowland.arms.kit()
+ if ctx.lowland.active() and not ctx.lowland.map.hub and ctx.porch.sheet!="GUN BENCH" and not ctx.lowland.arms.kits.is_empty(): return ctx.lowland.arms.kit()
  return ctx.data.kits[ctx.selected]
 
 func cap():

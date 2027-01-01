@@ -53,12 +53,17 @@ func start():
   g.field_menu.backdrop.hide()
   if is_instance_valid(g.display): g.display.queue_free()
   g.cam.far=420.
-  g.lowland.build_world("lodge")
+  g.mode="hunt"
+  g.cam.far=7000.
+  g.lowland.build_world("world")
   yard=true
   welcome=8.
   mix=0.
- walking=true
  shut()
+
+func home(): return yard!=null and g.lowland.map!=null and g.lowland.map.home
+# Busy at a station: the hands are not on the gun.
+func away(): return home() and (intro>0. or sheet not in ["","SETTINGS"] or mix>0.)
 
 func shut():
  if sheet=="GUN BENCH": smith.drop()
@@ -71,6 +76,7 @@ func shut():
 func open(name):
  if g.lowland.looks.open: return
  if name in ["WARDROBE","MIRROR"]:
+  g.lowland.looks.glass=true
   g.lowland.looks.toggle()
   return
  var eye=mix<=0.
@@ -110,16 +116,16 @@ func reset():
  if is_instance_valid(g.world): g.world.queue_free()
 
 func tick(dt):
- if net.active or g.mode!="menu": return
- if yard==null: start()
+ if g.mode=="menu" and not net.active and yard==null: start()
+ if not home(): return
  intro=maxf(0.,intro-dt)
  welcome=maxf(0.,welcome-dt)
  mix=move_toward(mix,float(sheet!="" and sheet not in ["SETTINGS","GUN BENCH"]),dt*2.6)
- g.lowland.tick(dt)
- if g.mode!="menu" or yard==null: return
+ # Thrown about by something while you were reading.
+ if sheet!="" and (g.lowland.puppet!=null or g.lowland.down>0.): shut()
  station="" if sheet!="" or intro>0. or g.lowland.looks.open else lodge().station()
  aimed=lodge().wall_pick() if sheet=="" and intro<=0. and not g.lowland.looks.open else (aimed if sheet!="" else -1)
- if aimed>=0 and sheet=="": station="GUN WALL"
+ if station!="" and aimed>=0 and sheet=="": station="GUN WALL"
  if sheet=="FIELD GUIDE":
   var L=lodge()
   L.show_statue(g.guide_type)
@@ -141,7 +147,7 @@ func camera(_dt):
  if sheet=="GUN BENCH":
   smith.camera(_dt)
   return true
- if mix<=0.: return sheet!=""
+ if mix<=0.: return sheet not in ["","SETTINGS"]
  var to:Transform3D
  var fov=46.
  match sheet:
@@ -161,7 +167,7 @@ var last:Transform3D
 # ---------------------------------------------------------------- input
 
 func input(e):
- if yard==null or g.mode!="menu": return false
+ if not home(): return false
  if e is InputEventKey and e.keycode in [KEY_F3,KEY_F11]: return false
  if intro>0.:
   if (e is InputEventKey or e is InputEventMouseButton) and e.pressed:
@@ -169,32 +175,28 @@ func input(e):
    Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
   return true
  if g.lowland.looks.open:
-  if g.lowland.looks.input(e): return true
   if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_O,KEY_ESCAPE,KEY_F]: g.lowland.looks.toggle()
   return true
  if sheet!="": return sheet_input(e)
- if e is InputEventMouseMotion:
-  var turn=.0023*g.data.sens*g.cam.fov/76.
-  if g.lowland.glance(Vector2(-e.relative.x*turn,-e.relative.y*turn)): return true
-  g.yaw-=e.relative.x*turn
-  g.pitch=clampf(g.pitch-e.relative.y*turn,-1.44,1.44)
-  return true
  if e is InputEventKey and e.pressed and not e.echo:
   match e.keycode:
-   KEY_ESCAPE,KEY_TAB: open("SETTINGS")
+   KEY_ESCAPE:
+    open("SETTINGS")
+    return true
    KEY_F:
+    if station=="": return false
     if station=="GUN WALL": reach_for(aimed)
-    elif station!="":
+    else:
      if station=="GUN BENCH": g.selected=g.data.gun
      open(station)
+    return true
    KEY_I:
-    if net.peer!=null and net.hosting:
-     if (net.internet and net.room_code!="") or (not net.internet and net.lan.size()>0):
-      net.click("internet" if net.internet else "lan")
-      g.say("INVITE COPIED",2.)
-     else: g.say("INVITE NOT READY",2.)
-   KEY_O,KEY_V,KEY_N,KEY_SPACE: g.lowland.press(e.keycode)
- return true
+    if net.peer==null or not net.hosting: return false
+    if (net.internet and net.room_code!="") or (not net.internet and net.lan.size()>0):
+     net.click("internet" if net.internet else "lan")
+     g.say("JOIN CODE COPIED",2.)
+    return true
+ return false
 
 # A gun that is yours comes off the wall. One that is not can be bought.
 func reach_for(i):
@@ -253,30 +255,22 @@ func hud():
   g.rect(0,636,1280*(1.-intro/3.8),3,ui.ACCENT)
   g.rect(0,0,1280,720,Color(0,0,0,1.-smoothstep(0.,.42,minf(intro,3.8-intro))))
   return
- if g.lowland.looks.open:
-  g.lowland.looks.hud()
-  return
- if sheet!="":
-  draw_sheet()
-  return
- g.rect(20,20,274,67,g.INK)
- g.txt(35,47,"HIGH PORCH",21,g.GOLD)
- var linked=net.peer!=null
- g.txt(35,72,("%d / 4   IN THE LOBBY"%net.players.size()) if linked else "$%d"%g.data.cash,15,g.MINT)
- if linked and net.hosting:
+
+# What the lodge adds to the screen while you are out in the world.
+func home_hud():
+ if net.peer!=null and net.hosting:
   g.rect(20,88,274,32,g.INK)
   g.txt(35,110,("JOIN CODE   %s     I   COPY"%net.room_code) if net.room_code!="" else net.message,14,g.WHITE)
- if updater.on and updater.state=="ready":
+ if updater.on and updater.state=="ready" and g.lowland.map.sheltered(g.origin):
   g.rect(300,20,300,34,g.INK)
   g.txt(315,43,"NEW VERSION READY   /   ESC",15,g.GOLD)
- g.rect(638,358,4,4,g.WHITE)
  if welcome>0.:
-  g.rect(255,660,770,40,g.INK)
-  g.center(686,"MAP TABLE  /  GUN WALL  /  MIRROR  /  FIELD GUIDE  /  GARAGE        ESC   SETTINGS",15,g.WHITE)
+  g.rect(245,590,790,36,g.INK)
+  g.center(614,"MAP TABLE INSIDE   /   TRUCKS IN THE GARAGE   /   SELL HOGS OUT FRONT   /   M   MAP",15,g.WHITE)
  if station=="GUN WALL": wall_hint()
  elif station!="":
-  g.rect(469,577,342,48,g.INK)
-  g.center(609,"F    "+(station if station!="GUN BENCH" else "PUT YOUR GUN ON THE BENCH"),20 if station!="GUN BENCH" else 17,g.GOLD)
+  g.rect(469,527,342,48,g.INK)
+  g.center(559,"F    "+(station if station!="GUN BENCH" else "PUT YOUR GUN ON THE BENCH"),20 if station!="GUN BENCH" else 17,g.GOLD)
 
 # The update button, between the others at the bottom of the settings.
 func update_box():
@@ -331,8 +325,8 @@ func map_sheet():
   for j in 2: ui.button(702+j*150,516,142,40,["Classic truck","Armored truck"][j],["parked",j],int(g.armored)==j,false,15)
  net.draw()
  ui.button(702,576,150,52,"BACK   /   ESC",["porch"],false,false,15)
- if net.peer==null or net.can_launch(): ui.button(864,576,358,52,"DEPLOY" if net.peer==null else "START WITH %d HUNTERS"%net.players.size(),["walk_out"],false,true,20)
- else: ui.button(864,576,358,52,"WAITING FOR FRIENDS" if net.hosting else "THE HOST STARTS THE HUNT",["none"],false,false,16)
+ if net.peer==null or net.can_launch(): ui.button(864,576,358,52,"DEPLOY" if net.peer==null or net.players.size()<2 else "START WITH %d HUNTERS"%net.players.size(),["walk_out"],false,true,20)
+ else: ui.button(864,576,358,52,"A FRIEND IS JOINING" if net.hosting else "THE HOST STARTS THE HUNT",["none"],false,false,16)
 
 func truck_sheet():
  var ui=g.field_menu
@@ -343,7 +337,8 @@ func truck_sheet():
   ui.panel(x,470,440,150,["CLASSIC","ARMORED"][j])
   ui.label(x+20,540,["Open bed and tailgate. Light and quick.","Two miniguns, plates and a ram bumper."][j],16,ui.PAPER)
   ui.button(x+20,560,400,46,"CHOSEN" if int(g.armored)==j else ("TAKE THIS ONE" if edit else "THE HOST CHOOSES"),["parked",j],int(g.armored)==j,int(g.armored)!=j and edit)
- ui.button(540,648,200,48,"BACK   /   ESC",["porch"],false,false,15)
+ ui.button(430,648,200,48,"BACK   /   ESC",["porch"],false,false,15)
+ ui.button(650,648,260,48,"BRING MY TRUCKS HOME",["trucks_home"],false,true,15)
 
 func guide_sheet():
  var ui=g.field_menu

@@ -141,9 +141,12 @@ func stop():
  sewn.clear()
  paint_key=""
 
+var glass=false         # in front of the mirror in the lodge
+func at_glass(): return ctx.lowland.map.hub or glass
+
 func toggle():
  open=not open
- if ctx.lowland.map.hub:
+ if at_glass():
   dress_up()
   return
  if open:
@@ -202,8 +205,9 @@ func dress_up():
   ctx.dragging=false
   Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
   ctx.lowland.wear()
- ctx.lowland.arms.root.visible=false
+ ctx.lowland.arms.root.visible=ctx.lowland.map.home and not open
  ctx.lowland.shade.root.visible=not open
+ if not open: glass=false
 
 func at_mirror(dt):
  var M=ctx.lowland.map.mirror
@@ -252,7 +256,7 @@ func click(a):
   _: return
  ctx.sound.own("cloth",5.)
  ctx.sound.own("ui_switch",-6.)
- if ctx.lowland.map.hub:
+ if at_glass():
   ctx.lowland.map.mirror.dress()
   figure=ctx.lowland.map.mirror.twin
  else: dress(figure)
@@ -277,7 +281,7 @@ func input(event):
 
 func tick(dt):
  pose_time+=dt
- if ctx.lowland.map.hub:
+ if at_glass():
   at_mirror(dt)
   return
  figure.root.rotation.y=spin_from+orbit
@@ -360,5 +364,5 @@ func hud():
  if f.bottom==BLACK[1]: menu.label(42,374,"BLACK ONLY",13,menu.SAGE)
  menu.button(330,650,190,46,"RANDOM FIT",["shuffle"])
  menu.button(535,650,210,46,"MILITARY GEAR",["military"],f.top==BLACK[0] and f.bottom==BLACK[1],false,17)
- menu.button(760,650,190,46,"DONE   /   "+("ESC" if ctx.lowland.map.hub else "O"),["wear"],false,true,17)
+ menu.button(760,650,190,46,"DONE   /   "+("ESC" if at_glass() else "O"),["wear"],false,true,17)
  ctx.center(713,"DRAG TO ROTATE",13,ctx.MINT)

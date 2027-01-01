@@ -12,7 +12,7 @@ var players={}
 var message=""
 var address=LineEdit.new()
 const APP_ID="bristle-f78d0a24fce34404937c52a5f7d13ce4"
-const VERSION="ridge-porch-40"
+const VERSION="ridge-porch-50"
 const EXTENSION="res://addons/webrtc_native/webrtc_native.gdextension"
 # These only tell each player their own address. The game itself goes straight across.
 const STUN=[{"urls":["stun:stun.l.google.com:19302"]},{"urls":["stun:stun1.l.google.com:19302"]},{"urls":["stun:stun.cloudflare.com:3478"]}]
@@ -127,7 +127,46 @@ func host():
  peer=online.peer
  players={1:[false,profile()]}
  message="Getting a join code…"
+ open_home()
  at_table()
+
+# ---------------------------------------------------------------- together in the big world
+
+func at_home(): return g.lowland.map!=null and g.lowland.map.home
+
+# The world you already play in opens up: friends come and go as they like.
+func open_home():
+ if not at_home(): return
+ round_id+=1
+ active=true
+ loading=false
+ clear_match()
+ wire.open_up()
+
+# Everybody back in the lodge, in the world of the host.
+@rpc("authority","call_remote","reliable")
+func come_home(reason:String,reward:int,serial:int,list:Dictionary,level:int,truck:bool,first:bool):
+ if peer==null: return
+ if active and not first: g.earned=reward
+ round_id=serial
+ players=list
+ g.level_id=level
+ g.armored=truck
+ message="You are in. Walk around, the host picks the maps."
+ move_in(reason)
+ arrived.rpc_id(1,round_id)
+
+func move_in(reason):
+ active=false
+ loading=false
+ clear_match()
+ g.porch.reset()
+ g.menu(reason)
+ active=true
+ seed(4781+round_id)
+ g.porch.start()
+ wire.begin()
+ show_panel(false)
 
 func room_ready(code):
  if not hosting or not internet: return
@@ -191,6 +230,7 @@ func host_lan():
  for ip in IP.get_local_addresses():
   if ip.contains(".") and not ip.contains(":") and not ip.begins_with("127.") and not ip.begins_with("169.254."): lan.append(ip)
  message="Lobby for this local network only."
+ open_home()
  at_table()
 
 func join():
@@ -234,7 +274,7 @@ func peer_in(id):
 func peer_out(id):
  pending.erase(id)
  if not hosting or not players.has(id): return
- if not active:
+ if not active and not at_home():
   players.erase(id)
   call_deferred("publish")
   return
@@ -259,11 +299,12 @@ func lost(reason):
  disconnect_session("Left the match." if leaving else reason)
 
 func disconnect_session(reason=""):
- if active: g.porch.reset()
+ var mine=active and hosting and at_home()
+ if active and not mine: g.porch.reset()
  var was_online=internet
  internet=false
  room_code=""
- var playing=active
+ var playing=active and not mine
  active=false
  loading=false
  hosting=false
@@ -276,6 +317,7 @@ func disconnect_session(reason=""):
  peer=null
  local_id=1
  message=reason
+ if mine: wire.close_up()
  if playing:
   g.menu(reason)
   show_panel(false)
@@ -288,14 +330,16 @@ func register_player(code:String,p:Array):
  var id=multiplayer.get_remote_sender_id()
  if not hosting or not pending.has(id): return
  pending.erase(id)
- if active or code!=secret or players.size()>=MAX_PLAYERS or not valid(p):
+ if not at_home() or code!=secret or players.size()>=MAX_PLAYERS or not valid(p):
   peer.disconnect_peer(id)
   return
  players[id]=[false,p]
  publish()
+ come_home.rpc_id(id,"",0,round_id,players,g.level_id,g.armored,true)
+ g.say("A FRIEND IS JOINING",2.5)
 
 func publish():
- if not hosting or active: return
+ if not hosting or not at_home(): return
  for id in players:
   if id!=1 and id in multiplayer.get_peers() and (internet or peer.get_peer(id).get_state()==ENetPacketPeer.STATE_CONNECTED): roster.rpc_id(id,players,g.level_id,g.armored)
 
@@ -304,10 +348,10 @@ func roster(list:Dictionary,level:int,truck:bool):
  players=list
  g.level_id=level
  g.armored=truck
- message="You are in. The host picks the map and starts."
+
 
 func ready_up(flag):
- if not players.has(local_id) or active: return
+ if not players.has(local_id) or not at_home(): return
  players[local_id]=[flag,profile()]
  if hosting: publish()
  else: set_ready.rpc_id(1,flag,profile())
@@ -315,16 +359,16 @@ func ready_up(flag):
 @rpc("any_peer","call_remote","reliable")
 func set_ready(flag:bool,p:Array):
  var id=multiplayer.get_remote_sender_id()
- if not hosting or active or not players.has(id) or not valid(p): return
+ if not hosting or not at_home() or not players.has(id) or not valid(p): return
  players[id]=[flag,p]
  publish()
 
-func can_launch(): return hosting and not active and players.size()>=2 and pending.is_empty()
+func can_launch(): return hosting and at_home() and pending.is_empty()
 
 # Clothes and guns changed in the lodge reach the others before the hunt.
 func keep_up(dt):
  profile_in-=dt
- if profile_in>0. or active or not players.has(local_id): return
+ if profile_in>0. or not at_home() or not players.has(local_id): return
  profile_in=1.
  var p=profile()
  if p==players[local_id][1]: return
@@ -376,6 +420,7 @@ func start():
  if not can_launch(): return
  round_id+=1
  peer.refuse_new_connections=true
+ g.sound.own("radio")
  for id in players:
   if id!=1: begin_match.rpc_id(id,round_id,players,g.level_id,g.armored)
  setup_match()
@@ -392,7 +437,11 @@ func begin_match(serial:int,list:Dictionary,level:int,truck:bool):
 @rpc("any_peer","call_remote","reliable")
 func arrived(serial:int):
  var id=multiplayer.get_remote_sender_id()
- if not hosting or not active or not loading or serial!=round_id or not players.has(id): return
+ if not hosting or not active or serial!=round_id or not players.has(id): return
+ if at_home():
+  wire.welcome(id)
+  return
+ if not loading: return
  loaded[id]=true
  check_loaded()
 
@@ -407,27 +456,16 @@ func resume_match(serial:int):
  if round_id==serial: loading=false
 
 func finish(reason):
- if not active or not hosting: return
+ if not active or not hosting or at_home(): return
+ round_id+=1
  for id in players:
   players[id][0]=false
-  if id!=1 and id in multiplayer.get_peers(): return_lobby.rpc_id(id,reason,g.earned)
+ for id in players:
+  if id!=1 and id in multiplayer.get_peers(): come_home.rpc_id(id,reason,g.earned,round_id,players,g.level_id,g.armored,false)
  peer.refuse_new_connections=false
- end_local(reason)
- publish()
-
-@rpc("authority","call_remote","reliable")
-func return_lobby(reason:String,reward:int):
- if not active: return
- g.earned=reward
- end_local(reason)
-
-func end_local(reason):
- active=false
- loading=false
- clear_match()
- g.menu(reason)
  message=reason
- show_panel(false)
+ move_in(reason)
+ publish()
 
 # ---------------------------------------------------------------- the match
 
@@ -456,7 +494,7 @@ func remove_hunter(id):
  players.erase(id)
  loaded.erase(id)
  g.say("A HUNTER LEFT",2.)
- if hosting and players.size()<2: finish("Everyone else left.")
+ if hosting and not at_home() and players.size()<2: finish("Everyone else left.")
 
 func receiving(serial):
  return active and serial==round_id and multiplayer.get_remote_sender_id()==1
@@ -500,6 +538,7 @@ func intercept(e):
      live_action(b[1][1])
      break
   return not (e is InputEventKey and e.keycode in [KEY_F3,KEY_F11])
+ if at_home(): return loading
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE and not g.lowland.looks.open:
   set_overlay(true)
   return true
@@ -511,7 +550,7 @@ func occupied(_kind,_side): return false
 func relay(_kind,_args=[]): pass
 
 func mouse_down(button):
- return not overlay and not suppress_fire and not (active and loading) and Input.is_mouse_button_pressed(button)
+ return g.porch.sheet=="" and not overlay and not suppress_fire and not (active and loading) and Input.is_mouse_button_pressed(button)
 
 func set_overlay(value):
  overlay=value
@@ -535,7 +574,7 @@ func draw_overlay():
  if prompt!="":
   var end=prompt=="end"
   g.center(282,"END THE ROUND?" if end else "LEAVE THE MATCH?",24)
-  g.center(319,"Everyone returns to this lobby." if end else "The others will keep playing.",17)
+  g.center(319,"Everyone goes back to the lodge." if end else "The others will keep playing.",17)
   live_button(361,"CANCEL","cancel",true)
   live_button(426,"END FOR EVERYONE" if end else "LEAVE MATCH","confirm")
   return

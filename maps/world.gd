@@ -1,0 +1,1344 @@
+extends "res://maps/lodge.gd"
+
+# The whole country, 8 by 8 km, with the lodge in its south-east corner. Everything is
+# measured from the lodge, so the land runs about 7.6 km west and north of 0,0.
+# The shape of it was worked out beforehand (models/world.bin): heights and paint every
+# four metres, every tree and stone, roads, and where the hogs live. Only what is near
+# somebody is ever built.
+const FILE="res://models/world.bin"
+const N=2048
+const CELL=4.
+const HALF=4096.
+const OFF=Vector2(3496,3480)
+const LEVEL=17.          # height of the lodge yard in the file
+const WATER=-17.         # where every lake and river stands
+const SWIM=1.25          # your feet never hang deeper than this
+const CHUNK=128.
+const SIDE=64            # chunks along one edge
+const SEE=3              # chunks with full trees around the eye
+const PAVED=19
+const MUD=18
+const AREAS=["THE MIDDLE","THE NORTH","TITAN WOOD","THE MOUNTAINS","THE MEADOWS","HOME","THE HOLLOWS"]
+static var store={}
+var tall:PackedFloat32Array
+var hue:PackedByteArray
+var zone_of:PackedByteArray
+var first:PackedInt32Array
+var green:PackedByteArray
+var info={}
+var sites={}
+
+func level(_id):
+ super(_id)
+ title="HOG COUNTRY"
+ hub=false
+ home=true
+ edge=100000.
+ hauling=true
+ respawns=true
+ pvp=ctx.party.active
+ rescue=ctx.party.active
+ own_ground=true
+ herd=[]
+ stroll=[]
+ free_look=0.
+ tip=""
+ smooth=1.6
+ open_file()
+
+func open_file():
+ if store.is_empty():
+  var f=FileAccess.open(FILE,FileAccess.READ)
+  f.get_buffer(4)
+  var parts=[]
+  for i in f.get_32():
+   var full=f.get_32()
+   var packed=f.get_32()
+   parts.append(f.get_buffer(packed).decompress(full,FileAccess.COMPRESSION_DEFLATE))
+  store={"tall":parts[0].to_float32_array(),"hue":parts[1],"area":parts[2],"first":parts[3].to_int32_array(),"green":parts[4],"info":JSON.parse_string(parts[5].get_string_from_utf8()),"far":parts[6],"bytes":parts[0]}
+ tall=store.tall
+ hue=store.hue
+ zone_of=store.area
+ first=store.first
+ green=store.green
+ info=store.info
+ for k in info.sites: sites[k]=[Vector3(info.sites[k][0]-OFF.x,info.sites[k][3]-LEVEL,info.sites[k][1]-OFF.y),info.sites[k][2]]
+
+# ---------------------------------------------------------------- the lie of the land
+
+func soil(p):
+ var fx=clampf((p.x+OFF.x+HALF)/CELL,0.,N-.001)
+ var fz=clampf((p.z+OFF.y+HALF)/CELL,0.,N-.001)
+ var x=int(fx)
+ var z=int(fz)
+ fx-=x
+ fz-=z
+ var i=z*(N+1)+x
+ var a=tall[i]
+ var b=tall[i+1]
+ var c=tall[i+N+2]
+ var d=tall[i+N+1]
+ if (x+z)%2==0: return (a+(b-a)*fx+(c-b)*fz if fx>=fz else a+(c-d)*fx+(d-a)*fz)-LEVEL
+ return (a+(b-a)*fx+(d-a)*fz if fx+fz<=1. else c+(d-c)*(1.-fx)+(b-c)*(1.-fz))-LEVEL
+
+func height(p):
+ if absf(p.x)<26. and absf(p.z)<12.:
+  if indoors(p): return FLOOR
+  if absf(p.x)<2.05 and p.z>=9.25 and p.z<10.5: return lerpf(FLOOR,soil(p),clampf((p.z-9.25)/1.2,0.,1.))
+  if absf(p.x-18.)<6.4 and absf(p.z-2.2)<5.: return .04
+ if spans:
+  var y=on_bridge(p)
+  if y>-INF: return y
+ return soil(p)
+
+func bed(p): return soil(p)
+func paint_at(p):
+ var x=clampi(int((p.x+OFF.x+HALF)/CELL),0,N-1)
+ var z=clampi(int((p.z+OFF.y+HALF)/CELL),0,N-1)
+ return hue[z*N+x]
+func area_at(p):
+ var x=clampi(int((p.x+OFF.x+HALF)/32.),0,255)
+ var z=clampi(int((p.z+OFF.y+HALF)/32.),0,255)
+ return zone_of[z*256+x]
+func trail(p): return 0. if paint_at(p) in [MUD,PAVED] else 99.
+func track_width(): return 1.5
+func paved_at(p): return paint_at(p)==PAVED
+func steepness(p): return Vector2(soil(p+Vector3(2,0,0))-soil(p-Vector3(2,0,0)),soil(p+Vector3(0,0,2))-soil(p-Vector3(0,0,2)))/4.
+
+func wet(p): return minf(WATER-p.y,1.25) if p.y<WATER-.12 and soil(p)<WATER else 0.
+
+# Over deep water you float with your shoulders out.
+func deck(p):
+ if p.y<WATER+1. and soil(p)<WATER-SWIM and on_bridge(p)==-INF: return WATER-SWIM
+ return super(p)
+
+func hog_floor(p): return maxf(height(p),WATER-.55)
+func over_water(p): return soil(p)<WATER and on_bridge(p)==-INF
+
+func rim(p,gap):
+ var q=Vector2(p.x,p.z)+OFF
+ var most=HALF-70.-gap
+ if absf(q.x)>most or absf(q.y)>most:
+  var back=q.clamp(-Vector2(most,most),Vector2(most,most))
+  var way=(q-back).normalized()
+  back-=OFF
+  return [Vector3(back.x,p.y,back.y),Vector3(way.x,0,way.y)]
+ # Only trucks ask with exactly two metres: deep water and steep banks stop them.
+ if gap==2.:
+  if on_bridge(p)>-INF: return []
+  var deep=WATER-soil(p)
+  var s=steepness(p)
+  if deep>.95: return [p-Vector3(-s.x,0,-s.y).normalized()*.12,Vector3(-s.x,0,-s.y).normalized()]
+  if s.length()>.78: return [p,Vector3(s.x,0,s.y).normalized()]
+ return []
+
+func open_ground(p,gap):
+ if Vector2(p.x-SELL.x,p.z-SELL.z).length()<9.: return false
+ return super(p,gap) if Vector2(p.x,p.z).length()<80. else true
+
+func places():
+ var out=[["LODGE",Vector3.ZERO]]
+ for k in [["town","TOWN"],["gas","GAS"],["farm1","FARM"],["farm2","FARM"],["farm3","FARM"],["dock","LAKE"],["mine","OLD MINE"],["clearing","CLEARING"],["tower3","SUMMIT"]]: out.append([k[1],sites[k[0]][0]])
+ return out
+
+# ---------------------------------------------------------------- drawing the ground
+
+# One flat grid per ring around the eye, each twice as coarse as the one inside it.
+# The graphics card lifts the corners to where the file says they are.
+const GROUND="""shader_type spatial;
+render_mode cull_disabled;
+uniform highp sampler2D tall:filter_nearest,repeat_disable;
+uniform usampler2D hue:filter_nearest,repeat_disable;
+uniform sampler2D far:filter_linear_mipmap,repeat_disable;
+uniform vec3 paint[24];
+uniform vec2 snap; uniform float cell=4.; uniform float rim=64.; uniform vec2 eye;
+uniform float cover=0.; uniform vec4 inner=vec4(0.);
+const vec2 OFF=vec2(3496.,3480.);
+varying vec3 at;
+vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
+float h(vec2 p){ivec2 i=clamp(ivec2(round((p+OFF+4096.)/4.)),ivec2(0),ivec2(2048));return texelFetch(tall,i,0).r-17.;}
+void vertex(){
+ vec2 g=VERTEX.xz;
+ vec2 p=g*cell+snap;
+ float y;
+ // Along the outer edge every second corner lies on the line between its neighbours, so no gaps show.
+ if(abs(g.x)>=rim-.1&&mod(abs(g.y)+.5,2.)>1.){y=(h(p+vec2(0.,cell))+h(p-vec2(0.,cell)))*.5;}
+ else if(abs(g.y)>=rim-.1&&mod(abs(g.x)+.5,2.)>1.){y=(h(p+vec2(cell,0.))+h(p-vec2(cell,0.)))*.5;}
+ else y=h(p);
+ VERTEX=vec3(p.x,y,p.y);
+ at=VERTEX;
+ float d=max(cell,4.);
+ NORMAL=normalize(vec3(h(p-vec2(d,0.))-h(p+vec2(d,0.)),2.*d,h(p-vec2(0.,d))-h(p+vec2(0.,d))));
+}
+float cloud(vec2 p){
+ p=p*.021+TIME*vec2(.012,.007);
+ float a=sin(p.x*2.1+1.7*sin(p.y*1.3))+sin(p.y*2.7+1.9*sin(p.x*1.1+2.))+.6*sin((p.x+p.y)*3.9);
+ return smoothstep(.15,.95,a);
+}
+void fragment(){
+ if(abs(at.x-inner.x)<inner.z&&abs(at.z-inner.y)<inner.z)discard;
+ vec2 q=(at.xz+OFF+4096.)/4.;
+ if(q.x<0.||q.y<0.||q.x>=2048.||q.y>=2048.)q=clamp(q,vec2(0.),vec2(2047.9));
+ ivec2 i=ivec2(floor(q));
+ vec2 f=fract(q);
+ float side=((i.x+i.y)%2==0)?step(f.y,f.x):step(f.x+f.y,1.);
+ float away=length(at.xz-eye);
+ int k=int(texelFetch(hue,i,0).r);
+ // Close by the roads are strips of their own, see pave().
+ if((k==18||k==19)&&away<230.)k=20;
+ vec3 c=paint[k];
+ uint b=uint(i.x)*374761393u+uint(i.y)*668265263u+uint(side)*2246822519u;
+ b=(b^(b>>13u))*1274126177u;
+ float n=float((b^(b>>16u))&1023u)/1023.;
+ c*=.985+.05*n;
+ vec3 d=texture(far,q/2048.).rgb;
+ c=mix(c,d,smoothstep(260.,700.,away)*.9);
+ ALBEDO=lin(c)*(1.-cover*cloud(at.xz-at.y*vec2(.9,.6)));
+
+ // Rock and snow are cut in flat faces, meadows only a little.
+ vec3 flat_n=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
+ if(dot(flat_n,VIEW)<0.)flat_n=-flat_n;
+ NORMAL=normalize(mix(NORMAL,flat_n,(k>6&&k<10)?1.:.3));
+ ROUGHNESS=.95;SPECULAR=.12;
+}"""
+const PAINT=["8fae58","86a552","98b45f","68864a","5c7a40","7a764a","b4b060","7a8e5c","8a8884","ecf0f2","968060","d4c08a","78846a","466468","cfae5a","a97f52","d8bd6c","7ca04c","b08a58","6c6e74","9ea058"]
+const LAKE="""shader_type spatial;
+render_mode cull_disabled,depth_draw_always;
+uniform highp sampler2D tall:filter_linear,repeat_disable;
+varying vec3 at;
+vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
+float w(vec2 p){return .05*sin(p.x*.9+TIME*1.1)+.045*sin(p.y*1.2-TIME*.9)+.04*sin((p.x+p.y)*.5+TIME*.7);}
+void vertex(){at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void fragment(){
+ // Flat facets on the move: the same split squares as the ground, three metres wide.
+ vec2 q=at.xz/3.;vec2 i=floor(q);vec2 f=fract(q);
+ vec2 a=i,b=i+vec2(1.,0.),c=f.x>f.y?i+vec2(1.,1.):i+vec2(0.,1.);if(f.x<=f.y)b=i+vec2(1.,1.);
+ vec3 A=vec3(a.x,w(a*3.),a.y),B=vec3(b.x,w(b*3.),b.y),C=vec3(c.x,w(c*3.),c.y);
+ vec3 n=normalize(cross(C-A,B-A));if(n.y<0.)n=-n;
+ float away=length(at-CAMERA_POSITION_WORLD);
+ n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(60.,700.,away)));
+ NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
+ float deep=-17.-(texture(tall,(at.xz+vec2(3496.,3480.)+4096.)/8192.).r-17.);
+ ALBEDO=lin(mix(vec3(.43,.66,.64),vec3(.17,.38,.47),smoothstep(.2,6.,deep))+.03*fract(sin(dot(i,vec2(12.98,78.2)))*43758.5));
+ ROUGHNESS=.14;METALLIC=.1;SPECULAR=.7;
+ ALPHA=mix(mix(.55,.93,smoothstep(.0,3.5,deep)),.98,pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.));
+}"""
+var rings=[]
+var lake
+var ground_mat
+
+func grid(inner):
+ var v=PackedVector3Array()
+ var t=PackedInt32Array()
+ var h=64
+ var row=h*2+1
+ for z in row: for x in row: v.append(Vector3(x-h,0,z-h))
+ for z in row-1:
+  for x in row-1:
+   if inner and absi(x*2+1-h*2)<h-4 and absi(z*2+1-h*2)<h-4: continue
+   var a=z*row+x
+   if (x+z)%2==0: t.append_array([a,a+1,a+row+1,a,a+row+1,a+row])
+   else: t.append_array([a,a+1,a+row,a+1,a+row+1,a+row])
+ var arr=[]
+ arr.resize(Mesh.ARRAY_MAX)
+ arr[Mesh.ARRAY_VERTEX]=v
+ arr[Mesh.ARRAY_INDEX]=t
+ var m=ArrayMesh.new()
+ m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+ return m
+
+# The same picture for the field map, with water and roads drawn in.
+func field_map(from):
+ var out=from.duplicate()
+ out.resize(1024,1024,Image.INTERPOLATE_LANCZOS)
+ var ink=func(line,wide,color):
+  for i in line.size()-1:
+   var a=Vector2(line[i][0],line[i][1])
+   var b=Vector2(line[i+1][0],line[i+1][1])
+   var n=int(a.distance_to(b)/6.)+1
+   for k in n:
+    var q=(a.lerp(b,float(k)/n)+Vector2(HALF,HALF))/8.
+    out.fill_rect(Rect2i(int(q.x)-wide/2,int(q.y)-wide/2,wide,wide),color)
+ ink.call(info.river,4,Color("4f8794"))
+ ink.call(info.creek,3,Color("4f8794"))
+ for k in info.roads: ink.call(info.roads[k],4 if info.wide[k][1]>0 else (3 if info.wide[k][0]>1.5 else 2),Color("3e4046") if info.wide[k][1]>0 else Color("d9b98a"))
+ return out
+
+func draw_ground():
+ if not store.has("tall_tex"):
+  store.tall_tex=ImageTexture.create_from_image(Image.create_from_data(N+1,N+1,false,Image.FORMAT_RF,store.bytes))
+  store.hue_tex=ImageTexture.create_from_image(Image.create_from_data(N,N,false,Image.FORMAT_R8,hue))
+  var far=Image.create_from_data(512,512,false,Image.FORMAT_RGB8,store.far)
+  store.chart=ImageTexture.create_from_image(field_map(far))
+  far.generate_mipmaps()
+  store.far_tex=ImageTexture.create_from_image(far)
+  store.erase("bytes")
+ var shader=Shader.new()
+ # Byte pictures read back as fractions, so turn them into numbers again.
+ shader.code=GROUND.replace("usampler2D hue","sampler2D hue").replace("int(texelFetch(hue,i,0).r)","int(round(texelFetch(hue,i,0).r*255.))")
+ var colors=PackedVector3Array()
+ for k in 24:
+  var c=Color(PAINT[mini(k,PAINT.size()-1)])
+  colors.append(Vector3(c.r,c.g,c.b))
+ var full=grid(false)
+ var hollow=grid(true)
+ rings=[]
+ for k in 7:
+  var n=MeshInstance3D.new()
+  n.mesh=full if k==0 else hollow
+  var m=ShaderMaterial.new()
+  m.shader=shader
+  m.set_shader_parameter("tall",store.tall_tex)
+  m.set_shader_parameter("hue",store.hue_tex)
+  m.set_shader_parameter("far",store.far_tex)
+  m.set_shader_parameter("paint",colors)
+  m.set_shader_parameter("cell",CELL*pow(2.,k))
+  n.material_override=m
+  n.custom_aabb=AABB(Vector3(-20000,-60,-20000),Vector3(40000,800,40000))
+  n.set_meta("id","skyline")
+  ctx.world.add_child(land().off(n))
+  rings.append(n)
+ lake=MeshInstance3D.new()
+ lake.mesh=PlaneMesh.new()
+ lake.mesh.size=Vector2(8192,8192)
+ var m=ShaderMaterial.new()
+ m.shader=Shader.new()
+ m.shader.code=LAKE
+ m.set_shader_parameter("tall",store.tall_tex)
+ lake.material_override=m
+ lake.position=Vector3(-OFF.x,WATER,-OFF.y)
+ lake.set_meta("id","skyline")
+ ctx.world.add_child(land().off(lake))
+
+func follow_eye():
+ var e=ctx.cam.global_position
+ var shade=land().skin.get_shader_parameter("cover")
+ var inner=Vector4.ZERO
+ for k in rings.size():
+  # Each ring sits on corners the next one has as well, and leaves out what the finer one covers.
+  var step=CELL*pow(2.,k)*2.
+  var s=Vector2(snappedf(e.x+OFF.x,step),snappedf(e.z+OFF.y,step))-OFF
+  var m=rings[k].material_override
+  m.set_shader_parameter("snap",s)
+  m.set_shader_parameter("inner",inner)
+  m.set_shader_parameter("eye",Vector2(e.x,e.z))
+  m.set_shader_parameter("cover",shade if shade!=null else 0.)
+  inner=Vector4(s.x,s.y,step*32.,0.)
+
+# ---------------------------------------------------------------- trees, stones and solid ground
+
+const KINDS=["pine0","pine1","pine2","birch0","birch1","birch2","dead","rock0","rock1","rock2","bush"]
+const BLOCK=4            # chunks along one edge of a far block
+const FAR=5              # blocks with plain trees around the eye
+var leaves={}            # chunk -> node with its trees
+var solid={}             # chunk -> [bodies, pads by 8 m cell]
+var turf={}
+var tarmac={}
+var woods={}             # block -> node with plain trees
+var jobs={}              # what is being made -> task
+var made=[]
+var gate=Mutex.new()
+var eye_chunk=Vector2i(-99,-99)
+var rock_tris=[]
+var trunk_tris
+var plain=[]
+var plain_mat
+var chunk_time=0.
+
+func chunk_of(p): return Vector2i(clampi(int((p.x+OFF.x+HALF)/CHUNK),0,SIDE-1),clampi(int((p.z+OFF.y+HALF)/CHUNK),0,SIDE-1))
+func apart(a,b): return maxi(absi(a.x-b.x),absi(a.y-b.y))
+
+# One plant or stone: where, which kind, how big, which way it faces.
+func thing(i):
+ var b=i*8
+ var p=Vector3(green.decode_u16(b)/8.-HALF-OFF.x,0,green.decode_u16(b+2)/8.-HALF-OFF.y)
+ p.y=soil(p)-.05
+ return [p,green.decode_u16(b+4),green.decode_u16(b+6)/8192.,fmod(i*2.399,TAU)]
+
+func grow(key):
+ var rows={}
+ var c=key.y*SIDE+key.x
+ for i in range(first[c],first[c+1]):
+  var t=thing(i)
+  if not rows.has(t[1]): rows[t[1]]=PackedFloat32Array()
+  rows[t[1]].append_array(row12(t))
+ return rows
+
+func row12(t):
+ var s=t[2]
+ var c=cos(t[3])*s
+ var n=sin(t[3])*s
+ return PackedFloat32Array([c,0.,n,t[0].x,0.,s,0.,t[0].y,-n,0.,c,t[0].z])
+
+# The ground of one chunk as something to fall on, with trunks and stones, and
+# circles to walk around.
+func harden(key):
+ var low=Vector3(key.x*CHUNK-HALF-OFF.x,0,key.y*CHUNK-HALF-OFF.y)
+ var faces=PackedVector3Array()
+ faces.resize(32*32*6)
+ var n=0
+ var gx=key.x*32
+ var gz=key.y*32
+ for z in 32:
+  for x in 32:
+   var i=(gz+z)*(N+1)+gx+x
+   var a=low+Vector3(x*CELL,tall[i]-LEVEL,z*CELL)
+   var b=low+Vector3((x+1)*CELL,tall[i+1]-LEVEL,z*CELL)
+   var c=low+Vector3((x+1)*CELL,tall[i+N+2]-LEVEL,(z+1)*CELL)
+   var d=low+Vector3(x*CELL,tall[i+N+1]-LEVEL,(z+1)*CELL)
+   var q=[a,b,c,a,c,d] if (gx+x+gz+z)%2==0 else [a,b,d,b,c,d]
+   for k in 6: faces[n+k]=q[k]
+   n+=6
+ var wood=PackedVector3Array()
+ var stone=PackedVector3Array()
+ var cells={}
+ var at=key.y*SIDE+key.x
+ for i in range(first[at],first[at+1]):
+  var t=thing(i)
+  if t[1]==10: continue
+  var rock=t[1]>6
+  var r=.43*t[2] if rock else maxf(.16,.13*t[2])
+  if rock and t[2]<.9: continue
+  var xf=Transform3D(Basis(Vector3.UP,t[3]).scaled(Vector3.ONE*t[2]),t[0])
+  if rock: stone.append_array(xf*rock_tris[t[1]-7])
+  else: wood.append_array(xf*trunk_tris)
+  var pad=[Vector2(t[0].x,t[0].z),r]
+  var far=r+1.6
+  for cx in range(floori((pad[0].x-far)/8.),floori((pad[0].x+far)/8.)+1):
+   for cz in range(floori((pad[0].y-far)/8.),floori((pad[0].y+far)/8.)+1):
+    var k=Vector2i(cx,cz)
+    if not cells.has(k): cells[k]=[]
+    cells[k].append(pad)
+ return [faces,wood,stone,cells]
+
+func mow(key):
+ var r=RandomNumberGenerator.new()
+ r.seed=key.x*977+key.y
+ var low=Vector3(key.x*CHUNK-HALF-OFF.x,0,key.y*CHUNK-HALF-OFF.y)
+ var out=PackedFloat32Array()
+ for i in 2600:
+  var p=low+Vector3(r.randf()*CHUNK,0,r.randf()*CHUNK)
+  if paint_at(p)>7 or absf(p.x)<12. and p.z>-9. and p.z<12. or absf(p.x-18.)<8. and absf(p.z-3.)<8.: continue
+  p.y=soil(p)-.02
+  out.append_array(row12([p,0,r.randf_range(.8,1.6),r.randf()*TAU]))
+ return out
+
+# Roads and footpaths: strips that follow the ground, two metres at a time.
+var lanes={}
+func sort_roads():
+ lanes={}
+ for k in info.roads:
+  var line=info.roads[k]
+  var half=info.wide[k][0]
+  var tar=info.wide[k][1]>0
+  var p=PackedVector3Array()
+  for q in line: p.append(Vector3(q[0]-OFF.x,0,q[1]-OFF.y))
+  # Even steps along the line, with the direction at each of them.
+  var c=Curve3D.new()
+  c.bake_interval=1.
+  for q in p: c.add_point(q)
+  var n=int(c.get_baked_length()/2.)
+  var spots=[]
+  for i in n+1: spots.append(c.sample_baked(minf(i*2.,c.get_baked_length())))
+  for i in n:
+   var was=spots[maxi(0,i-2)]
+   var next=spots[mini(n,i+3)]
+   var a=(spots[mini(n,i+2)]-was).normalized().cross(Vector3.UP)
+   var b=(next-spots[maxi(0,i-1)]).normalized().cross(Vector3.UP)
+   var key=chunk_of(spots[i])
+   if not lanes.has(key): lanes[key]=[]
+   lanes[key].append([spots[i],spots[i+1],a,b,half,tar,i])
+
+func pave(key):
+ var list=[]
+ for q in lanes.get(key,[]):
+  var tone=Color("6c6e74") if q[5] else (Color("b08a58") if q[4]>1.5 else Color("a98f62"))
+  var rows=[]
+  for e in 2:
+   var row=[]
+   for u in [-1.,-.34,.34,1.]:
+    var ragged=0. if q[5] else .22*sin((q[6]+e)*1.7+u*3.)
+    var p=q[e]+q[2+e]*(u*(q[4]+ragged*absf(u)))
+    p.y=soil(p)+(.07 if absf(u)<.5 else .035)
+    row.append(p)
+   rows.append(row)
+  for j in 3:
+   var c=tone.lightened(.05*fposmod(sin(q[6]*12.9+j*7.1)*43.7,1.))
+   if not q[5] and j==1: c=c.lightened(.04)
+   var a=rows[0][j]
+   var b=rows[0][j+1]
+   var d=rows[1][j]
+   var f=rows[1][j+1]
+   list.append([a,b,f,c])
+   list.append([a,f,d,c])
+  if q[5] and q[6]%5<2:
+   var w=Color("d8b65a")
+   var z=[]
+   for e in 2:
+    for u in [-.08,.08]:
+     var p=q[e]+q[2+e]*u
+     p.y=soil(p)+.085
+     z.append(p)
+   list.append([z[0],z[1],z[3],w])
+   list.append([z[0],z[3],z[2],w])
+ return list
+
+# Far away a tree is two cones, and a whole block of forest is one drawing.
+func plant(key):
+ var rows=[PackedFloat32Array(),PackedFloat32Array()]
+ for cz in BLOCK:
+  for cx in BLOCK:
+   var c=(key.y*BLOCK+cz)*SIDE+key.x*BLOCK+cx
+   for i in range(first[c],first[c+1]):
+    var kind=green.decode_u16(i*8+4)
+    if kind<6: rows[int(kind>2)].append_array(row12(thing(i)))
+ return rows
+
+func start_job(what,key):
+ var id=[what,key]
+ if jobs.has(id): return
+ jobs[id]=WorkerThreadPool.add_task(func():
+  var out=call(what,key)
+  gate.lock()
+  made.append([id,out])
+  gate.unlock())
+
+func stop():
+ mirror.stop()
+ for id in jobs: WorkerThreadPool.wait_for_task_completion(jobs[id])
+ jobs={}
+ made=[]
+
+func many(mesh,rows,mat):
+ var m=MultiMesh.new()
+ m.transform_format=MultiMesh.TRANSFORM_3D
+ m.mesh=mesh
+ m.instance_count=rows.size()/12
+ m.buffer=rows
+ var n=MultiMeshInstance3D.new()
+ n.multimesh=m
+ n.material_override=mat
+ return n
+
+func finish(id,out):
+ var key=id[1]
+ match id[0]:
+  "grow":
+   var root=Node3D.new()
+   for kind in out: root.add_child(many(land().lib[KINDS[kind]][0].mesh,out[kind],land().skin))
+   ctx.world.add_child(root)
+   leaves[key]=root
+   shade_leaves(key)
+  "harden":
+   var bodies=[]
+   for k in 3:
+    if out[k].is_empty(): continue
+    var b=StaticBody3D.new()
+    var c=CollisionShape3D.new()
+    c.shape=ConcavePolygonShape3D.new()
+    c.shape.backface_collision=true
+    c.shape.set_faces(out[k])
+    b.add_child(c)
+    b.collision_layer=1|land().SHOT
+    b.collision_mask=0
+    if k: b.set_meta("stuff",["","wood","stone"][k])
+    ctx.world.add_child(b)
+    bodies.append(b)
+   solid[key]=[bodies,out[3]]
+  "mow":
+   var half=out.size()/24*12
+   var root=Node3D.new()
+   for k in 2:
+    var part=out.slice(0,half) if k==0 else out.slice(half)
+    if part.is_empty(): continue
+    root.add_child(land().off(many(land().lib["tuft%d"%k][0].mesh,part,land().skin)))
+   ctx.world.add_child(root)
+   turf[key]=root
+  "pave":
+   var n=Node3D.new()
+   if out:
+    n=MeshInstance3D.new()
+    n.mesh=land().faces(out)
+    n.material_override=land().skin
+    land().off(n)
+   ctx.world.add_child(n)
+   tarmac[key]=n
+  "plant":
+   var root=Node3D.new()
+   for k in 2:
+    if not out[k].is_empty(): root.add_child(land().off(many(plain[k],out[k],plain_mat)))
+   ctx.world.add_child(root)
+   woods[key]=root
+
+func shade_leaves(key):
+ if not leaves.has(key): return
+ var near=apart(key,eye_chunk)<=1
+ for n in leaves[key].get_children(): n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func around(c,r,most=SIDE):
+ var out=[]
+ for z in range(maxi(0,c.y-r),mini(most-1,c.y+r)+1):
+  for x in range(maxi(0,c.x-r),mini(most-1,c.x+r)+1): out.append(Vector2i(x,z))
+ out.sort_custom(func(a,b): return (a-c).length_squared()<(b-c).length_squared())
+ return out
+
+func wanted():
+ var out={}
+ var here=chunk_of(ctx.origin)
+ for k in around(here,2 if not land().trucks.me else 1): out[k]=true
+ if not wire().boss(): return out
+ for h in wire().hunters():
+  for k in around(chunk_of(h.p),1): out[k]=true
+ for t in land().trucks.trucks:
+  if t.air: out[chunk_of(t.root.position)]=true
+ return out
+
+func stream(now=false):
+ var e=chunk_of(ctx.cam.global_position if not now else ctx.origin)
+ if now:
+  prepare()
+  eye_chunk=e
+  for k in around(e,2): finish(["grow",k],grow(k))
+  for k in around(e,1):
+   finish(["harden",k],harden(k))
+   finish(["mow",k],mow(k))
+   finish(["pave",k],pave(k))
+ gate.lock()
+ var ready=made.slice(0,2)
+ made=made.slice(2)
+ gate.unlock()
+ for row in ready:
+  WorkerThreadPool.wait_for_task_completion(jobs[row[0]])
+  jobs.erase(row[0])
+  finish(row[0],row[1])
+ if jobs.size()>=6: return
+ var want=wanted()
+ for k in want: if not solid.has(k): start_job("harden",k)
+ for k in around(e,1): if not turf.has(k): start_job("mow",k)
+ for k in around(e,2): if not tarmac.has(k): start_job("pave",k)
+ var full=true
+ for k in around(e,SEE):
+  if leaves.has(k): continue
+  full=false
+  if jobs.size()<6: start_job("grow",k)
+ var b=e/BLOCK
+ for k in around(b,FAR,SIDE/BLOCK):
+  if not woods.has(k) and jobs.size()<6: start_job("plant",k)
+ # The plain trees step aside only where the real ones stand.
+ if full and eye_chunk!=e or now:
+  eye_chunk=e
+  plain_mat.set_shader_parameter("here",Vector2(e))
+  plain_mat.set_shader_parameter("reach",float(SEE) if full else 2.)
+  for k in leaves: shade_leaves(k)
+ elif full: plain_mat.set_shader_parameter("reach",float(SEE))
+ for k in solid.keys():
+  if want.has(k) or apart(k,e)<=3 and apart(k,e)>=0: continue
+  for n in solid[k][0]: n.queue_free()
+  solid.erase(k)
+ if full: toss_out(leaves,e,SEE+1)
+ toss_out(turf,e,1)
+ toss_out(tarmac,e,2)
+ toss_out(woods,b,FAR+1)
+
+func toss_out(list,c,r):
+ for k in list.keys():
+  if apart(k,c)>r:
+   list[k].queue_free()
+   list.erase(k)
+
+func prepare():
+ rock_tris=[]
+ for i in 3: rock_tris.append(land().lib["rock%d"%i][0].tris)
+ trunk_tris=PackedVector3Array()
+ for i in 4:
+  var a=Vector3(.11,-.15,0).rotated(Vector3.UP,i*TAU/4.)
+  var b=Vector3(.11,-.15,0).rotated(Vector3.UP,(i+1)*TAU/4.)
+  var up=Vector3.UP*3.2
+  trunk_tris.append_array([a,b,b+up,a,b+up,a+up])
+ plain=[plain_tree(false),plain_tree(true)]
+ plain_mat=ShaderMaterial.new()
+ plain_mat.shader=Shader.new()
+ plain_mat.shader.code="""shader_type spatial;
+render_mode cull_back,shadows_disabled;
+uniform vec2 here=vec2(-99.); uniform float reach=0.;
+vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
+varying float tone;
+void vertex(){
+ vec2 c=floor((MODEL_MATRIX[3].xz+vec2(3496.,3480.)+4096.)/128.)-here;
+ if(max(abs(c.x),abs(c.y))<=reach+.5)VERTEX=vec3(0.);
+ tone=.9+.2*fract(MODEL_MATRIX[3].x*3.17+MODEL_MATRIX[3].z*1.73);
+}
+void fragment(){ALBEDO=lin(COLOR.rgb*tone);ROUGHNESS=.95;SPECULAR=.1;}"""
+
+func plain_tree(round):
+ var list=[]
+ var cone=func(y0,y1,r,hue,n):
+  for i in n:
+   var a=Vector3(sin(i*TAU/n)*r,y0,cos(i*TAU/n)*r)
+   var b=Vector3(sin((i+1)*TAU/n)*r,y0,cos((i+1)*TAU/n)*r)
+   list.append([a,Vector3(0,y1,0),b,hue.lightened(.03*(i%2))])
+ # Colours are the average of the full models.
+ var tone=mean("birch0" if round else "pine0")
+ if round:
+  cone.call(2.4,4.,.95,tone,5)
+  cone.call(2.4,1.2,.95,tone.darkened(.15),5)
+  for i in range(list.size()-5,list.size()): list[i]=[list[i][0],list[i][2],list[i][1],list[i][3]]
+  cone.call(0.,2.2,.09,Color("cfc9b8"),3)
+ else:
+  cone.call(.7,2.9,1.05,tone,5)
+  cone.call(2.,4.3,.75,tone.lightened(.05),5)
+ # Faces were laid out to look outward.
+ return land().faces(list.map(func(t): return [t[0],t[2],t[1],t[3]]))
+
+func mean(id):
+ var mesh=land().lib[id][0].mesh
+ var hue=mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+ var sum=Vector3.ZERO
+ var n=0
+ for c in hue:
+  if c.g<=c.r: continue
+  sum+=Vector3(c.r,c.g,c.b)
+  n+=1
+ sum/=maxi(1,n)
+ return Color(sum.x,sum.y,sum.z)
+
+func pads_at(p):
+ var out=[]
+ var k=Vector2i(floori(p.x/8.),floori(p.z/8.))
+ var c=chunk_of(p)
+ # A cell on the edge of a chunk can hold something from next door.
+ var ex=(k.x+949)%16
+ var ez=(k.y+947)%16
+ for x in range(c.x-int(ex==0),c.x+int(ex==15)+1):
+  for z in range(c.y-int(ez==0),c.y+int(ez==15)+1):
+   var s=solid.get(Vector2i(x,z))
+   if s: out.append_array(s[1].get(k,[]))
+ return out
+
+# Trees as circles for the trucks.
+func trunks(p,far):
+ var out=[]
+ var seen={}
+ for x in range(floori((p.x-far)/8.),floori((p.x+far)/8.)+1):
+  for z in range(floori((p.y-far)/8.),floori((p.y+far)/8.)+1):
+   for q in pads_at(Vector3(x*8.+4.,0,z*8.+4.)):
+    if seen.has(q[0]) or q[0].distance_squared_to(p)>far*far: continue
+    seen[q[0]]=true
+    out.append([q[0],maxf(.18,q[1]*.8)])
+ return out
+
+# ---------------------------------------------------------------- day and night
+
+const DAY=840.
+const DUSK=90.
+const NIGHT=420.
+var clock=40.
+func sky():
+ if clock<DAY: return 0.
+ if clock<DAY+DUSK: return snappedf((clock-DAY)/DUSK,.01)
+ if clock<DAY+DUSK+NIGHT: return 1.
+ return snappedf(1.-(clock-DAY-DUSK-NIGHT)/DUSK,.01)
+func clear_air(): return .17 if land().lights.turn<.5 else .4
+# The time on a wall clock: daylight from six to eight.
+func hour():
+ var h=6.+14.*clock/DAY if clock<DAY else (20.+10.*(clock-DAY)/(DUSK*2.+NIGHT))
+ h=fposmod(h,24.)
+ return "%d:%02d %s"%[posmod(int(h)-1,12)+1,int(fmod(h,1.)*6.)*10,"AM" if h<12. else "PM"]
+
+func pass_time(dt):
+ var was=clock
+ clock+=dt
+ var turned=(was<DAY+45. and clock>=DAY+45.) or (was<DAY+DUSK+NIGHT+45. and clock>=DAY+DUSK+NIGHT+45.)
+ clock=fposmod(clock,DAY+DUSK*2.+NIGHT)
+ if not turned: return
+ ctx.say("NIGHT IS FALLING" if clock<DAY+DUSK else "THE SUN IS COMING UP",3.)
+ if wire().boss(): refill()
+
+# ---------------------------------------------------------------- hogs
+
+const WAKE=330.
+const SLEEP=470.
+const QUIET=700.         # hogs only move back in where nobody has been around
+var places_of=[]         # [spot, kind, how many live there, how many are left, awake hogs]
+var look_in=0.
+var sold=0
+
+func settle_herds():
+ places_of=[]
+ for h in info.herds: places_of.append([Vector3(h[0]-OFF.x,0,h[1]-OFF.y),h[3],int(h[4]),int(h[4]),[]])
+
+func refill():
+ for s in places_of:
+  if s[3]<s[2] and wire().nearest_flat(s[0])>QUIET:
+   s[3]=s[2]
+
+func tend():
+ var all=wire().hunters().map(func(h): return Vector2(h.p.x,h.p.z))
+ for s in places_of:
+  var q=Vector2(s[0].x,s[0].z)
+  var d=INF
+  for h in all: d=minf(d,h.distance_squared_to(q))
+  if s[4]:
+   if d>SLEEP*SLEEP: doze(s)
+  elif d<WAKE*WAKE and s[3]>0 and land().actors.size()<140: rouse(s)
+ # Old carcasses nobody is near make room.
+ var dead=land().actors.filter(func(e): return e.dead)
+ for e in dead:
+  var gap=wire().nearest_flat(e.p if not land().haul.carcass(e) else land().haul.middle(e))
+  park(e,gap>100.)
+  if gap>160. and (dead.size()>30 or e.age>1200.):
+   dead.erase(e)
+   wire().vanish([e])
+   break
+
+func rouse(s):
+ for i in s[3]:
+  var p=s[0]+Vector3.FORWARD.rotated(Vector3.UP,i*2.4)*(0. if s[2]==1 else 2.+i*1.1)
+  if soil(p)<WATER-.4: p=s[0]
+  var e=land().add([s[1],p.x,p.z])
+  e.site=s
+  s[4].append(e)
+
+func doze(s):
+ # One that still chases somebody keeps the group up.
+ for e in s[4]: if not e.dead and wire().nearest_flat(e.p)<300.: return
+ var gone=s[4].filter(func(e): return not e.dead)
+ s[4]=[]
+ wire().vanish(gone)
+
+# Far from everybody the ground under a carcass is not solid, so it must not fall.
+func park(e,still):
+ if e.get("parked",false)==still or e.has("up"): return
+ e.parked=still
+ for p in e.parts.values():
+  if p.has("body") and is_instance_valid(p.body) and not p.lost:
+   p.body.freeze=still
+   p.body.sleeping=false
+
+func killed(e):
+ if e.has("site"): e.site[3]=maxi(0,e.site[3]-1)
+func sheltered(p): return Vector2(p.x,p.z).length()<78.
+func left(): return land().actors.filter(func(e): return not e.dead and not e.person).size()
+
+# Dead things drift to the top.
+func float_up(dt):
+ for e in land().actors:
+  if not e.dead or not land().haul.carcass(e): continue
+  if soil(land().haul.middle(e))>WATER-.5: continue
+  for p in e.parts.values():
+   if p.has("body") and is_instance_valid(p.body) and not p.body.freeze and p.body.global_position.y<WATER-.1:
+    p.body.linear_velocity=p.body.linear_velocity*exp(-dt*2.)+Vector3.UP*dt*(13.+5.*minf(1.,WATER-p.body.global_position.y))
+
+func died(): return false
+
+func lost_all():
+ if not wire().boss(): return
+ wire().wiped=0.
+ wire().tell("EVERYBODY DOWN   /   BACK AT THE LODGE",3.)
+ wire().spread("again",[])
+ wire().on_again(1)
+
+# ---------------------------------------------------------------- selling
+
+const SELL=Vector3(27,0,38)
+const WIDE=3.2
+const PRICE={"forager":55,"pack":105,"titan":275}
+
+func inside(p): return absf(p.x-SELL.x)<WIDE and absf(p.z-SELL.z)<WIDE
+
+func sell(e):
+ sold+=1
+ if e.has("nid"): wire().spread("sold",[e.nid])
+ vanish(e)
+ wire().pay(PRICE[e.kind],"%s SOLD   /   +$%d"%[land().haul.NAMES[e.kind],PRICE[e.kind]])
+
+func gone_for(nid):
+ var e=wire().by_id.get(nid)
+ if e: vanish(e)
+
+func vanish(e):
+ var at=land().haul.middle(e) if land().haul.carcass(e) else e.p
+ for i in 9: land().trucks.puff(at+land().random_unit()*.4,land().random_unit()*1.6+Vector3.UP*.8,Color("f3ead2"),.15,.8,.6,.6)
+ ctx.sound.own("cash")
+ clean(e)
+
+func clean(e):
+ if e.has("nid"): wire().by_id.erase(e.nid)
+ land().haul.lost(e)
+ land().bury(e)
+
+func zone():
+ var L=land()
+ var z=Vector3(SELL.x,soil(SELL),SELL.z)
+ var list=[]
+ var flat=func(x0,z0,x1,z1,color,h):
+  var q=[Vector3(x0,h,z0),Vector3(x1,h,z0),Vector3(x1,h,z1),Vector3(x0,h,z1)]
+  list.append([q[0],q[2],q[1],color])
+  list.append([q[0],q[3],q[2],color])
+ var H=WIDE
+ flat.call(-H,-H,H,H,Color("8a8f86"),.05)
+ for i in 16:
+  var a=-H+H*2.*i/16.
+  var b=-H+H*2.*(i+1)/16.
+  var color=Color("f0b43c") if i%2==0 else Color("2b2c30")
+  flat.call(a,-H,b,-H+.32,color,.065)
+  flat.call(a,H-.32,b,H,color,.065)
+  flat.call(-H,a,-H+.32,b,color,.07)
+  flat.call(H-.32,a,H,b,color,.07)
+ var n=MeshInstance3D.new()
+ n.mesh=L.faces(list)
+ n.material_override=L.skin
+ n.set_meta("id","skyline")
+ ctx.world.add_child(L.off(n))
+ n.position=z
+ words("SELL",z+Vector3(0,.09,.1),Vector3(-PI*.5,0,0),.02,Color("f0b43c"))
+ var at=z+Vector3(0,0,H+1.3)
+ for d in [-1.7,1.7]:
+  plank(at+Vector3(d,1.2,.08),Vector3(.16,2.4,.16),Color("7a5234"))
+  L.pads.append([Vector2(at.x+d,at.z),.2])
+ plank(at+Vector3(0,2.05,0),Vector3(4.2,2.1,.14),Color("2f4a3c"))
+ plank(at+Vector3(0,3.16,0),Vector3(4.4,.14,.24),Color("d9cfba"))
+ L.block(at+Vector3.UP*1.5,Vector3(4.2,3.,.3))
+ words("WE BUY HOGS\nFORAGER   $%d\nPACK HOG   $%d\nTITAN   $%d"%[PRICE.forager,PRICE.pack,PRICE.titan],at+Vector3(0,2.05,-.09),Vector3(0,PI,0),.0052,Color("f4efdf"))
+
+func words(text,at,turn,size,color):
+ var l=Label3D.new()
+ l.text=text
+ l.font_size=72
+ l.outline_size=0
+ l.pixel_size=size
+ l.modulate=color
+ l.shaded=true
+ l.position=at
+ l.rotation=turn
+ l.visibility_range_end=120.
+ ctx.world.add_child(l)
+
+func cube(size,color):
+ var h=size*.5
+ var list=[]
+ for d in [Vector3.RIGHT,Vector3.LEFT,Vector3.UP,Vector3.DOWN,Vector3.FORWARD,Vector3.BACK]:
+  var u=Vector3(d.y,d.z,d.x)
+  var v=d.cross(u)
+  var q=[(d-u-v)*h,(d+u-v)*h,(d+u+v)*h,(d-u+v)*h]
+  list.append([q[0],q[1],q[2],color])
+  list.append([q[0],q[2],q[3],color])
+ return list
+
+func plank(at,size,color,turn=Basis.IDENTITY):
+ var n=MeshInstance3D.new()
+ n.mesh=land().faces(cube(size,color))
+ n.material_override=land().skin
+ ctx.world.add_child(n)
+ n.transform=Transform3D(turn,at)
+ return n
+
+# ---------------------------------------------------------------- what people left here
+
+# Nothing may stand on a road: what does is moved off to the nearer side.
+var ways=[]              # [a, b, half width]
+func off_road(p,wide):
+ if ways.is_empty():
+  for k in info.roads:
+   var line=info.roads[k]
+   for i in line.size()-1: ways.append([Vector2(line[i][0]-OFF.x,line[i][1]-OFF.y),Vector2(line[i+1][0]-OFF.x,line[i+1][1]-OFF.y),info.wide[k][0]])
+ var q=Vector2(p.x,p.z)
+ for turn in 6:
+  var fine=true
+  for w in ways:
+   if absf(w[0].x-q.x)>90. or absf(w[0].y-q.y)>90.: continue
+   var c=Geometry2D.get_closest_point_to_segment(q,w[0],w[1])
+   var need=w[2]+wide+1.4
+   var gap=q-c
+   if gap.length()>=need: continue
+   if gap.length()<.1: gap=(w[1]-w[0]).orthogonal()
+   q=c+gap.normalized()*(need+.1)
+   fine=false
+  if fine: return Vector3(q.x,0,q.y)
+ return null
+
+# Something that stands at a place: model, offset, heading, half size to walk around, height.
+func put(id,at,yaw,half_size=null,tall_by=1.,size=1.,see=900.):
+ var p=Vector3(at.x,0,at.z)
+ var n=land().lights.fixed_part(land().piece(id,ctx.world))
+ if half_size!=null and p.length()>90.:
+  var q=off_road(p,maxf(half_size.x,half_size.y)*size*(1.12 if id!="lookout" else 1.))
+  if q==null or id in ["wfence","streetlamp"] and q.distance_to(p)>.1:
+   n.queue_free()
+   n.hide()
+   return n
+  p=q
+ var low=soil(p)
+ if half_size!=null and half_size.length()>3.:
+  for q in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]:
+   var o=Vector3(q.x*half_size.x,0,q.y*half_size.y).rotated(Vector3.UP,yaw)*size
+   low=minf(low,soil(p+o))
+ n.position=Vector3(p.x,low-.03,p.z)
+ n.rotation.y=yaw
+ n.scale=Vector3.ONE*size
+ n.visibility_range_end=see
+ if half_size!=null:
+  land().wall(n,Vector2.ZERO,half_size)
+  land().block(n.position+Vector3.UP*tall_by*.5*size,Vector3(half_size.x*2.,tall_by,half_size.y*2.)*size,yaw)
+ return n
+
+func jointed(id,at,yaw,half_size,tall_by):
+ var e=land().assemble(id,ctx.world)
+ e.root.position=Vector3(at.x,soil(at)-.03,at.z)
+ e.root.rotation.y=yaw
+ land().wall(e.root,Vector2.ZERO,half_size)
+ land().block(e.root.position+Vector3.UP*tall_by*.5,Vector3(half_size.x*2.,tall_by,half_size.y*2.),yaw)
+ for p in e.parts.values(): p.mesh.visibility_range_end=900.
+ return e
+
+func towers():
+ for k in ["tower1","tower2","tower3"]:
+  var at=sites[k][0]
+  var n=put("lookout",at,.18)
+  n.visibility_range_end=2200.
+  var top=n.position.y+9.2
+  for q in [[Vector3(0,0,1.9),Vector2(2.2,.33)],[Vector3(0,0,-1.9),Vector2(2.2,.33)],[Vector3(1.9,0,0),Vector2(.33,2.2)],[Vector3(-1.9,0,0),Vector2(.33,2.2)]]: add_deck(n.transform*q[0],.18,q[1],top)
+  for x in [-1.5,1.5]:
+   for z in [-1.5,1.5]: land().pads.append([Vector2(n.transform.origin.x,n.transform.origin.z)+Vector2(x,z).rotated(-.18),.18])
+  var foot=n.transform*Vector3(0,0,2.85)
+  foot.y=soil(foot)
+  ladders.append([foot,n.transform*Vector3(0,9.2,1.95)])
+  put("crate",at+Vector3(5,0,3),.4,Vector2(.38,.38),.7,1.2,200.)
+  put("logpile",at+Vector3(-6,0,2),1.1,Vector2(1.2,1.6),1.3,1.,300.)
+
+func cabins():
+ for k in ["cabin1","cabin2","cabin3","cabin4","cabin5","cabin6"]:
+  var c=sites[k][0]
+  var yaw=k.hash()%628*.01
+  var go=func(x,z): return c+Vector3(x,0,z).rotated(Vector3.UP,yaw)
+  put("cabin",go.call(0,0),yaw,Vector2(2.2,1.7),3.,1.35,1400.)
+  put("logpile",go.call(5,1.5),yaw+.2,Vector2(1.2,1.6),1.3,1.,300.)
+  put("bench",go.call(.4,-6.4),yaw,Vector2(.75,.17),.45,1.1,160.)
+  put("sawbuck",go.call(-4.8,-2.5),yaw+.6,Vector2(.5,.4),.8,1.1,160.)
+  put("barrel",go.call(3.7,-2.3),0.,Vector2(.3,.3),.85,1.1,160.)
+  put("crate",go.call(-3.9,1.4),yaw+.3,Vector2(.38,.38),.7,1.2,160.)
+  put("fire",go.call(.3,-8.6),0.,null,0.,1.,160.)
+  var s=put("stand",go.call(13,9),yaw+1.,null,0.,1.,700.)
+  add_deck(s.position,yaw+1.,Vector2(.82,.84),s.position.y+3.48)
+  var foot=s.transform*Vector3(0,0,-1.75)
+  foot.y=soil(foot)
+  ladders.append([foot,s.transform*Vector3(0,3.48,-.45)])
+  for x in [-1.,1.]:
+   for z in [-1.,1.]:
+    var w=s.transform*Vector3(x,0,z)
+    land().pads.append([Vector2(w.x,w.z),.14])
+
+func farms():
+ for k in ["farm1","farm2","farm3"]:
+  var c=sites[k][0]
+  var yaw={"farm1":0.,"farm2":1.2,"farm3":-.6}[k]
+  var go=func(x,z): return c+Vector3(x,0,z).rotated(Vector3.UP,yaw)
+  put("barn",go.call(-22,-14),yaw,Vector2(7.4,11.2),12.,1.,2400.)
+  for i in 2: put("silo",go.call(-36,-20+i*6.),0.,Vector2(1.7,1.7),12.,1.,2200.)
+  put("farmhouse",go.call(18,-20),yaw+.3,Vector2(4.9,3.7),8.,1.15,1800.)
+  jointed("windmill",go.call(34,8),yaw,Vector2(1.3,1.3),9.)
+  put("tractor",go.call(-9,2),yaw+2.2,Vector2(.95,1.6),1.8,1.15,500.)
+  put("trough",go.call(-10,-8),yaw,Vector2(1.2,.35),.5,1.1,200.)
+  put("greenhouse",go.call(6,24),yaw+1.3,Vector2(2.7,4.6),2.6,1.,700.)
+  put("scarecrow",go.call(30,28),yaw,null,0.,1.1,300.)
+  for q in [[-12,10,.2],[-9.8,12,.4],[-7,16,1.2],[6,4,.7],[24,14,1.5],[-30,6,.2],[-27,9,.9]]: put("hay",go.call(q[0],q[1]),q[2],Vector2(.75,.72),1.45,1.3,500.)
+  for i in 16:
+   if i in [7,8]: continue
+   put("wfence",go.call(-21+i*2.75,38),yaw,Vector2(1.37,.08),1.,1.,350.)
+  for i in 12: put("wfence",go.call(-22.4,-1.+i*2.75+5.),yaw+PI*.5,Vector2(1.37,.08),1.,1.,350.)
+
+func townsfolk():
+ var c=sites.town[0]
+ var row=info.roads.main
+ # Houses stand along the main road through the middle, facing it.
+ var line=[]
+ for q in row:
+  var p=Vector3(q[0]-OFF.x,0,q[1]-OFF.y)
+  if Vector2(p.x-c.x,p.z-c.z).length()<135.: line.append(p)
+ var ids=["shop0","flat1","shop2","shop5","flat0","shop1","shop3","flat2","shop4","shop2","shop0","shop5"]
+ var half={"shop0":4.66,"shop1":5.16,"shop2":4.4,"shop3":5.66,"shop4":4.66,"shop5":4.4,"flat0":5.16,"flat1":4.9,"flat2":6.16}
+ var n=0
+ var gone_by=6.
+ for i in line.size()-1:
+  var a=line[i]
+  var b=line[i+1]
+  var way=(b-a).normalized()
+  gone_by-=a.distance_to(b)
+  if gone_by>0. or n>=ids.size()*2: continue
+  for side in [-1.,1.]:
+   var id=ids[(n*5)%ids.size()]
+   var out=way.cross(Vector3.UP)*side
+   var p=b+out*12.4
+   n+=1
+   # An empty lot now and then: it is an abandoned town.
+   if n%5==0:
+    put("dumpster",p,atan2(out.x,out.z),Vector2(1.,.6),1.3,1.1,300.)
+    put("bricks",p+way*4.,n,null,0.,1.3,250.)
+    continue
+   if off_road(p,half[id])==null or off_road(p,half[id]).distance_to(p)>4.: continue
+   if line.any(func(q): return Vector2(q.x-p.x,q.z-p.z).length()<8.9): continue
+   put(id,p,atan2(-out.x,-out.z),Vector2(half[id],4.8),12.,1.,3000.)
+   if n%3==0: put("car%d"%(n%5),b+out*5.6+way*3.,atan2(way.x,way.z)+.06*(n%7),Vector2(1.,2.1),1.4,1.,500.)
+   if n%2: put("streetlamp",b+out*5.1-way*7.,atan2(-out.x,-out.z),Vector2(.15,.15),4.8,1.,600.)
+   if n%4==0: put("mailbox",b+out*5.4-way*2.,atan2(-out.x,-out.z),Vector2(.25,.2),1.3,1.,200.)
+   if n%4==1: put("hydrant",b+out*5.3+way*7.,0.,Vector2(.2,.2),.8,1.,200.)
+  gone_by=14.5
+
+# A fuel stop: a flat roof on posts, two pumps, a small shop.
+func gas():
+ var c=sites.gas[0]
+ var road=near_road(c)
+ var way=road[1]
+ var yaw=atan2(way.x,way.z)
+ var out=(c-road[0])*Vector3(1,0,1)
+ out=out.normalized() if out.length()>1. else way.cross(Vector3.UP)
+ var mid=road[0]+out*17.
+ mid.y=soil(mid)
+ var turn=Basis(Vector3.UP,yaw)
+ var red=Color("b9432f")
+ var white=Color("e6e1d3")
+ for z in [-4.6,4.6]:
+  var p=mid+turn*Vector3(0,0,z)
+  plank(p+Vector3.UP*2.3,Vector3(.35,4.6,.35),white,turn)
+  land().pads.append([Vector2(p.x,p.z),.3])
+  land().block(p+Vector3.UP*2.3,Vector3(.35,4.6,.35),yaw)
+ plank(mid+Vector3.UP*4.75,Vector3(7.6,.5,13.),white,turn)
+ plank(mid+Vector3.UP*4.75,Vector3(7.75,.22,13.15),red,turn)
+ for z in [-2.,2.]:
+  var p=mid+turn*Vector3(0,0,z)
+  plank(p+Vector3.UP*.1,Vector3(1.2,.2,2.2),Color("a9a79e"),turn)
+  plank(p+Vector3.UP*.95,Vector3(.6,1.5,.9),red,turn)
+  plank(p+Vector3.UP*1.45,Vector3(.64,.3,.6),Color("23292c"),turn)
+  land().pads.append([Vector2(p.x,p.z),.75])
+  land().block(p+Vector3.UP*.9,Vector3(.6,1.7,.9),yaw)
+ put("shop2",mid+out*15.,atan2(-out.x,-out.z),Vector2(4.4,4.8),9.,1.,2200.)
+ var at=road[0]+out*8.+way*13.
+ at.y=soil(at)
+ plank(at+Vector3.UP*3.,Vector3(.25,6.,.25),white,turn)
+ plank(at+Vector3.UP*6.2,Vector3(.3,1.7,3.),red,turn)
+ for d in [-1.,1.]: words("GAS",at+Vector3.UP*6.2+turn*Vector3(.17*d,0,0),Vector3(0,yaw+PI*.5*d,0),.016,Color("f6ecd2"))
+ land().pads.append([Vector2(at.x,at.z),.2])
+ for q in [[20,-7,1.],[21,8,.2]]: put("car%d"%int(q[0]-19),road[0]+out*q[0]+way*q[1],yaw+q[2],Vector2(1.,2.1),1.4,1.,500.)
+ for q in [[11.5,-10.],[11.5,-9.]]: put("barrel",road[0]+out*q[0]+way*q[1],0.,Vector2(.3,.3),.85,1.1,200.)
+
+func near_road(p):
+ var best=INF
+ var out=[p,Vector3.FORWARD]
+ for k in info.roads:
+  var line=info.roads[k]
+  for i in line.size()-1:
+   var a=Vector3(line[i][0]-OFF.x,0,line[i][1]-OFF.y)
+   var b=Vector3(line[i+1][0]-OFF.x,0,line[i+1][1]-OFF.y)
+   var d=Vector2(a.x-p.x,a.z-p.z).length()
+   if d<best and a.distance_to(b)>.5:
+    best=d
+    out=[a,(b-a).normalized()]
+ return out
+
+# The old mine: a timber mouth in the hill with rails, closed for now.
+func mine():
+ var c=sites.mine[0]
+ var best=-INF
+ var up=Vector3.FORWARD
+ for i in 24:
+  var w=Vector3(sin(i*TAU/24.),0,cos(i*TAU/24.))
+  var h=soil(c+w*85.)
+  if h>best:
+   best=h
+   up=w
+ var at=c+up*44.
+ at.y=soil(at)
+ var yaw=atan2(up.x,up.z)
+ var t=Basis(Vector3.UP,yaw)
+ var wood=Color("6d4a30")
+ for k in 4:
+  var q=at+up*(k*1.6)
+  for d in [-1.9,1.9]: plank(q+t*Vector3(d,1.7,0),Vector3(.4,3.8,.4),wood.darkened(.05*k),t)
+  plank(q+Vector3.UP*3.65,Vector3(4.9,.45,.45),wood.darkened(.05*k),t)
+ for d in [-3.6,3.6]:
+  put("crag0",at+t*Vector3(d*1.85,0,4.2),yaw+d,Vector2(1.,1.3),2.2,3.2,1500.)
+ for d in [-2.4,0.,2.4]: put("crag1",at+t*Vector3(d*1.3,3.4,7.6),yaw+d,null,0.,3.,1500.).position.y=at.y+2.4
+ plank(at+t*Vector3(0,1.7,5.2),Vector3(4.4,3.8,.3),Color("0c0d0f"),t)
+ for i in 5: plank(at+t*Vector3(0,.5+i*.62,4.7),Vector3(3.8,.3,.1),wood.lightened(.08*(i%2)),t*Basis(Vector3.BACK,.06*sin(i*2.)))
+ words("KEEP OUT",at+t*Vector3(0,1.8,4.6),Vector3(0,yaw+PI,0),.008,Color("d9cfba"))
+ land().block(at+t*Vector3(0,2,5),Vector3(5,4,.5),yaw)
+ for i in 30:
+  var q=at-up*(i*1.1-4.)
+  q.y=soil(q)
+  plank(q+Vector3.UP*.04,Vector3(1.9,.1,.28),wood,t)
+ for d in [-.6,.6]:
+  for i in 15:
+   var a=at-up*(i*2.2-4.)+t*Vector3(d,0,0)
+   var b=a-up*2.2
+   a.y=soil(a)+.14
+   b.y=soil(b)+.14
+   plank((a+b)*.5,Vector3(.09,.11,a.distance_to(b)),Color("73706c"),Basis.looking_at(b-a))
+ put("shack",c+t*Vector3(-16,0,8),yaw+1.,Vector2(1.9,1.6),2.8,1.3,900.)
+ put("logpile",c+t*Vector3(-12,0,-4),yaw,Vector2(1.2,1.6),1.3,1.2,300.)
+ for q in [[8,20],[9.2,20.6],[8.4,22]]: put("barrel",c+t*Vector3(q[0],0,q[1]),0.,Vector2(.3,.3),.85,1.15,200.)
+
+func lakeside():
+ # The pier starts where the shore meets the water, whichever way that is.
+ var c=sites.dock[0]
+ var best=INF
+ var out=Vector3.FORWARD
+ for i in 32:
+  var w=Vector3(sin(i*TAU/32.),0,cos(i*TAU/32.))
+  for d in range(4,420,3):
+   if soil(c+w*d)<WATER:
+    if d<best:
+     best=d
+     out=w
+    break
+ if best==INF: return
+ var yaw=atan2(out.x,out.z)
+ var t=Basis(Vector3.UP,yaw)
+ var shore=c+out*(best-4.)
+ var top=WATER+.75
+ for i in 11:
+  var q=shore+out*(i*2.)
+  plank(Vector3(q.x,top-.06,q.z),Vector3(2.4,.12,1.9),Color("8a6844").lightened(.04*(i%3)),t)
+  if i%3==2:
+   for d in [-1.1,1.1]:
+    var w=q+t*Vector3(d,0,0)
+    plank(Vector3(w.x,top-1.2,w.z),Vector3(.2,3.2,.2),Color("5f452d"),t)
+ var mid=shore+out*10.
+ add_deck(mid,yaw,Vector2(1.2,11.),top)
+ var boat=put("canoe",shore+out*16.+t*Vector3(2.4,0,0),yaw+.2,null,0.,1.3,400.)
+ boat.position.y=WATER-.12
+ c=shore-out*9.
+ put("cabin",c-out*6.+t*Vector3(14,0,0),yaw+PI,Vector2(2.2,1.7),3.,1.35,1400.)
+ for d in [-3.,3.]: put("bench",c+t*Vector3(d,0,2),yaw,Vector2(.75,.17),.45,1.1,160.)
+
+var spans=[]             # [inverse, half width, half length, height at each end]
+func bridges():
+ for b in info.bridges:
+  var a=Vector3(b[1]-OFF.x,0,b[2]-OFF.y)
+  var c=Vector3(b[3]-OFF.x,0,b[4]-OFF.y)
+  var way=(c-a).normalized()
+  a-=way*3.
+  c+=way*3.
+  a.y=soil(a)
+  c.y=soil(c)
+  var half=b[5]+.7
+  var long=Vector2(a.x-c.x,a.z-c.z).length()
+  var t=Basis(Vector3.UP,atan2(way.x,way.z))
+  spans.append([Transform3D(t,Vector3((a.x+c.x)*.5,0,(a.z+c.z)*.5)).affine_inverse(),half,long*.5,a.y+.12,c.y+.12])
+  var n=int(long/.9)
+  for i in n:
+   var p=a.lerp(c,(i+.5)/n)+Vector3.UP*.05
+   plank(p,Vector3(half*2.,.16,.84),Color("8a6844").lightened(.05*fmod(i*.37,1.)),t)
+  for d in [-1.,1.]:
+   var side=t*Vector3(d*(half-.12),0,0)
+   for i in int(long/3.)+1:
+    var p=a.lerp(c,i*3./long)+side
+    plank(p+Vector3.DOWN*.9,Vector3(.24,4.,.24),Color("5f452d"),t)
+   plank((a+c)*.5+side+Vector3.UP*1.05,Vector3(.14,.16,a.distance_to(c)),Color("75543a"),Basis.looking_at(c-a))
+   var w=(a+c)*.5+side
+   var xf=Transform3D(t,Vector3(w.x,0,w.z))
+   land().pads.append([Vector2(w.x,w.z),long*.5,xf.affine_inverse(),xf,Vector2.ZERO,Vector2(.1,long*.5)])
+
+func on_bridge(p):
+ for s in spans:
+  var l=s[0]*Vector3(p.x,0,p.z)
+  if absf(l.x)<s[1] and absf(l.z)<s[2]: return lerpf(s[3],s[4],l.z/s[2]*.5+.5)
+ return -INF
+
+func build():
+ draw_ground()
+ settle_herds()
+ sort_roads()
+ home_build()
+ zone()
+ bridges()
+ towers()
+ cabins()
+ farms()
+ townsfolk()
+ gas()
+ mine()
+ lakeside()
+ for q in [[35,46,2.2],[19.5,36,1.],[20.6,36.6,.3]]: put("crate",Vector3(q[0],0,q[1]),q[2],Vector2(.38,.38),.7,1.2,200.)
+ put("sign",Vector3(23.,0,8.6),0.,null,0.,1.1,200.)
+
+func begin():
+ super()
+ ctx.earned=0
+ follow_eye()
+ stream(true)
+
+# ---------------------------------------------------------------- every frame
+
+func stations(): return STATIONS.slice(0,4)+[["TRUCKS",Vector3(25.9,0,9.),1.9]]
+
+func station():
+ var T=land().trucks
+ if T.me or T.carried or land().haul.hold or land().limbs.carry or land().puppet or land().down>0. or wire().helping>0. or Vector2(ctx.origin.x,ctx.origin.z).length()>40.: return ""
+ return super()
+
+func tick(dt):
+ super(dt)
+ pvp=ctx.party.active
+ rescue=pvp
+ follow_eye()
+ chunk_time-=dt
+ if chunk_time<=0.:
+  chunk_time=.05
+  stream()
+ pass_time(dt)
+ float_up(dt)
+ if indoors(ctx.origin):
+  ctx.rockets=maxi(ctx.rockets,2)
+  ctx.grenades=maxi(ctx.grenades,3)
+  ctx.mines=maxi(ctx.mines,2)
+ if not wire().boss(): return
+ for e in land().actors.duplicate():
+  if land().haul.carcass(e) and inside(land().haul.middle(e)): sell(e)
+ look_in-=dt
+ if look_in<=0.:
+  look_in=.6
+  tend()
+
+func carry(dt):
+ if climbing>0.:
+  climb(dt)
+  return true
+ if land().looks.open: return true
+ return ctx.porch.camera(dt)
+
+func press(k): return press_ladder(k)
+func snapshot(): return [clock]
+func receive(s): if absf(s[0]-clock)>1.: clock=s[0]
+
+# Guests ask for the trucks as well.
+func asked(_from,what,_a): if what=="trucks": bring_trucks()
+func bring_trucks():
+ var T=land().trucks
+ for i in T.trucks.size():
+  var t=T.trucks[i]
+  if T.me==t or wire().taken(t,-1) or wire().taken(t,1): continue
+  T.recall(t,parked[i][0],parked[i][1])
+
+func point_at(p,name,color=null):
+ if color==null: color=ctx.GOLD
+ var l=ctx.cam.global_transform.affine_inverse()*p
+ var q=Vector2(640,360)
+ if l.z<-.3: q=ctx.cam.unproject_position(p)*Vector2(1280./ctx.ui.size.x,720./ctx.ui.size.y)
+ else: q+=Vector2(l.x,maxf(-l.y,.2)).normalized()*900.
+ q=q.clamp(Vector2(50,110),Vector2(1230,600))
+ ctx.ui.draw_colored_polygon(PackedVector2Array([q+Vector2(0,9),q+Vector2(-7,-3),q+Vector2(0,-9),q+Vector2(7,-3)]),color)
+ if name!="": ctx.txt(q.x-80,q.y-16,"%s   %d m"%[name,int(ctx.origin.distance_to(p))],13,color,160,HORIZONTAL_ALIGNMENT_CENTER)
+
+func hud():
+ var where=AREAS[area_at(ctx.origin)]
+ ctx.rect(20,20,274,67,ctx.INK)
+ ctx.txt(35,46,where,19,ctx.MINT)
+ ctx.txt(35,73,"$%d"%ctx.data.cash,16,ctx.GOLD)
+ ctx.txt(190,73,hour(),15,ctx.WHITE,92,HORIZONTAL_ALIGNMENT_RIGHT)
+ if land().haul.hold: point_at(Vector3(SELL.x,soil(SELL)+.8,SELL.z),"SELL")
+ hint_ladder()
+ ctx.porch.home_hud()
+
+# The field map: the whole country from above.
+func chart(): return store.chart
+func on_chart(p): return Vector2(p.x+OFF.x+HALF,p.z+OFF.y+HALF)/(HALF*2.)

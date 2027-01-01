@@ -102,6 +102,10 @@ func pressed(a,p):
  if a[0]=="porch":
   ctx.porch.start()
   return
+ if a[0]=="trucks_home":
+  ctx.party.wire.ask("map",["trucks",0])
+  ctx.say("THE TRUCKS ARE BACK IN THE GARAGE",2.)
+  return
  if a[0]=="update":
   ctx.porch.updater.press()
   return
@@ -207,7 +211,7 @@ func pressed(a,p):
 
 func paint():
  ctx.buttons.clear()
- if ctx.porch.walking: ctx.porch.hud()
+ if ctx.porch.walking or ctx.porch.intro>0.: ctx.porch.hud()
  elif ctx.porch.sheet!="": ctx.porch.draw_sheet()
  elif ctx.mode=="menu":
   if ctx.porch.yard!=null: bench()

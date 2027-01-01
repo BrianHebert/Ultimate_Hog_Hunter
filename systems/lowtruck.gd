@@ -123,7 +123,7 @@ func near_by(p,far):
   for z in range(floori((p.y-far)/16.),floori((p.y+far)/16.)+1):
    for o in bins.get(Vector2i(x,z),[]):
     if o[0].distance_squared_to(p)<far*far: out.append(o)
- return out
+ return out+land().map.trunks(p,far) if land().map.own_ground else out
 
 # A car model in somebody's own paint: the pure green on the model is a stand-in.
 func dye(e,kind,hue):
@@ -389,13 +389,16 @@ func frame_hit(t,made,v):
   if under>depth:
    depth=under
    spot=point
- if depth<=0. and (not core.crest_air or core.strike<4.): return false
+ # Out in the hills every slope has bumps, so only a real crash puts it on its side.
+ var soft=2.1 if land().map.home else 1.
+ if depth<=0. and (not core.crest_air or core.strike<4.*soft): return false
  var normal=land().slope(made*spot)
  var motion=v+Vector3.UP*core.crest_velocity
  var impact=maxf(0.,-(motion+core.air_spin.cross(made.basis*(spot-core.center))).dot(normal))
  if depth>0.:
-  if impact<=3.: return false
- elif impact<=4. or (absf(t.slip)<=6. and made.basis.y.dot(normal)>=.88): return false
+  if impact<=3.*soft:
+   return false
+ elif impact<=4.*soft or (absf(t.slip)<=6. and made.basis.y.dot(normal)>=.88): return false
  made.origin.y+=depth+.012
  t.root.transform=unshared(made)
  var at=Vector3(-spot.z,spot.y,spot.x)
@@ -1084,6 +1087,14 @@ func rest(t):
   t.air=null
  for b in t.loose.values():
   if is_instance_valid(b): b.queue_free()
+
+# A truck left somewhere, wrecked or not, stands in the garage again.
+func recall(t,at,heading):
+ if ctx.party.wire.mirror(t,"recall",[at,heading]): return
+ if me==t: leave(true)
+ var i=trucks.find(t)
+ scrap(t)
+ trucks[i]=create(at,heading,t.armored,t.k.kind,t.hue)
 
 func scrap(t):
  land().map.clear_crew(t)

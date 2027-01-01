@@ -83,7 +83,7 @@ func state():
   out.tool=[K.shown,[eye*K.node.transform,K.item.visible]]
   if K.rocket: out.tool.append([eye*(K.node.transform*K.rocket.transform),K.rocket.visible,"rocket"])
   if K.pin: out.tool.append([eye*(K.node.transform*K.pin.transform),K.pin.visible,"pin"])
- elif land().map.hub:
+ elif land().map.hub or ctx.porch.smith.on():
   # At home the hands are empty and swing along, unless there is a gun on the bench.
   out.calm=true
   out.grip=0.

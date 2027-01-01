@@ -101,6 +101,9 @@ func _ready():
  if testing(): call_deferred("test_game")
 
 # The fenced box maps share one collision interface. Null on every other level.
+func _exit_tree():
+ if lowland.map: lowland.map.stop()
+
 func box_map():
  if level_id==arena.LEVEL: return arena
  return city if level_id==city.LEVEL else null
@@ -323,7 +326,7 @@ func limb(n,a,b,r):
 
 func key(k):
  if party.sim_id!=1: return party.held(k)
- return not party.overlay and not party.watching and not testing() and Input.is_physical_key_pressed(k)
+ return porch.sheet=="" and not party.overlay and not party.watching and not testing() and Input.is_physical_key_pressed(k)
 
 func hunt(dt):
  nv_phase=minf(1.,nv_phase+dt/nv.DURATION)
@@ -487,6 +490,7 @@ func _process(delta):
 func _input(e):
  if mode=="hunt" and lowland.active() and lowland.looks.input(e): return
  if porch.input(e): return
+ if porch.sheet!="" or porch.intro>0.: return
  if party.active and party.intercept(e): return
  if e is InputEventKey and e.keycode==KEY_F3 and e.pressed and not e.echo:
   show_fps=not show_fps

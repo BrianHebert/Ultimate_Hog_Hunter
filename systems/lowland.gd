@@ -286,7 +286,7 @@ func build_world(place=""):
  for list in [actors,gibs,drops,stains,pads,shots,timers]: list.clear()
  read()
  lights.start()
- if not map.moving: land()
+ if not map.moving and not map.own_ground: land()
  if map.board: board.build()
  map.build()
  if not map.hub: solidify()
@@ -308,7 +308,7 @@ func leave():
  if lights.saved.is_empty(): return
  lights.finish()
  ctx.sound.hush_all()
- if map and map.hub: map.mirror.stop()
+ if map: map.stop()
  for list in [actors,gibs,drops,stains,pads,shots,timers]: list.clear()
  puppet=null
  ctx.limbs.clear()
@@ -507,6 +507,7 @@ func index_pads():
 
 func pads_near(p):
  var list=cells.get(Vector2i(floori(p.x/8.),floori(p.z/8.)),[])
+ if map.own_ground: list=list+map.pads_at(p)
  return list+pads.slice(loose_from) if pads.size()>loose_from else list
 
 func slide(p,r):
@@ -547,7 +548,7 @@ func add(row):
  var k=KIND[row[0]]
  var p=Vector3(row[1],0,row[2])
  p=slide(p,k[5])
- p.y=height(p)
+ p.y=map.hog_floor(p)
  e.merge({"home":row,"person":k[6]==.86,"hp":k[0],"max":k[0],"p":p,"yaw":rng.randf()*TAU,"v":0.,"beat":rng.randf()*TAU,"dead":false,"age":0.,"bleed":0.,"mode":"idle","left":rng.randf_range(.5,4.),"goal":p,"fear":0.,"alert":0.,"bite":0.,"jolt":0.,"push":Vector3.ZERO,"sink":0.,"tilt":Vector2.ZERO,"marks":0,"side":1. if rng.randf()<.5 else -1.,"wave":0.,"lunge":0.,"drip":0.,"tick":0.,"puff":0.,"dir":0.,"run":.6,"range":rng.randf_range(8.,12.)})
  for name in e.parts:
   var part=e.parts[name]
@@ -676,7 +677,7 @@ func think(e,dt):
    var shift=apart.normalized()*minf(need-apart.length(),dt*3.)
    next+=Vector3(shift.x,0,shift.y)
  e.p=slide(next,k[5])
- e.p.y=height(e.p)
+ e.p.y=map.hog_floor(e.p)
  e.beat+=e.v*dt*(4.4 if e.person else [3.9,3.3,1.75][["forager","pack","titan"].find(e.kind)])
  if e.bleed>0.:
   e.hp-=e.bleed*dt
@@ -974,7 +975,7 @@ func stand():
  if puppet==null: return
  var at=puppet.parts.body.body.global_position
  var spot=slide(Vector3(at.x,0,at.z),.4)
- spot.y=height(spot)
+ spot.y=maxf(height(spot),map.deck(spot+Vector3.UP*.5)) if map.home else height(spot)
  clear_puppet()
  ctx.origin=spot
  ctx.height=.7
@@ -1803,7 +1804,7 @@ func mesh_in(parent,mesh):
  return n
 
 func lodge_guns():
- if map and map.hub: map.hang_guns()
+ if map and map.porch(): map.hang_guns()
 
 func world_root():
  return ctx.world
@@ -2122,7 +2123,7 @@ var straight=null        # the camera before the head turned
 var kept=[]              # what hangs on the camera and has to stay with the body
 
 func glancing():
- return ctx.key(KEY_ALT) and map!=null and puppet==null and down<=0. and not looks.open and not held and not map.riding and map.climbing<=0. and ctx.ads<.05 and not (trucks.seat and trucks.chase)
+ return ctx.key(KEY_ALT) and map!=null and puppet==null and down<=0. and not looks.open and not held and not ctx.porch.away() and not map.riding and map.climbing<=0. and ctx.ads<.05 and not (trucks.seat and trucks.chase)
 
 # The mouse moves the head instead. True when it did.
 func glance(turn):
@@ -2168,7 +2169,7 @@ func tick(dt):
  haul.clear_view()
 
 func run(dt):
- hold(ctx.mode=="pause" or looks.open)
+ hold((ctx.mode=="pause" or looks.open or (map.home and ctx.porch.sheet=="SETTINGS")) and not (map.home and ctx.party.active))
  if looks.open and (ctx.mode=="hunt" or map.hub): looks.tick(dt)
  if held: return
  ctx.elapsed+=dt
@@ -2187,10 +2188,10 @@ func run(dt):
  arms.tick(dt)
  kit.tick(dt)
  if puppet: shade.root.hide()
- if map.climbing>0. or map.riding or map.hub:
+ if map.climbing>0. or map.riding or map.hub or ctx.porch.away():
   arms.holster()
   if map.climbing>0.: map.hands()
-  if map.hub and ctx.porch.sheet=="GUN BENCH": ctx.porch.smith.hands()
+  if map.porch() and ctx.porch.sheet=="GUN BENCH": ctx.porch.smith.hands()
  elif haul.hold:
   arms.holster()
   if not body.third: haul.hands()

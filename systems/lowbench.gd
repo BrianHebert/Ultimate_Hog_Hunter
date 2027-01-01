@@ -390,8 +390,9 @@ func drop():
   ctx.origin=stand[0]
   ctx.yaw=stand[1]
   ctx.pitch=stand[2]
- if ctx.lowland.map and ctx.lowland.map.hub:
+ if ctx.lowland.map and ctx.lowland.map.porch():
   ctx.lowland.map.hang_guns()
+  if ctx.lowland.map.home: arms().refit()
   arms().holster()
 
 func input(e):
