@@ -64,6 +64,7 @@ func things():
   ctx.world.add_child(rope(a+Vector3.UP*(HANG+.45),b+Vector3.UP*HANG,.022,Color("2b2f33")))
   if z[4]<1.:          # the far end stands in the wood on a post of its own
    var n=map().plank(b+Vector3.UP*1.1+(b-a).normalized()*Vector3(1,0,1)*.8,Vector3(.24,3.,.24),Color("7d5c3c"))
+   map().bake_node(n)
  for q in G.swings:
   var p=Vector3(q[0]-2400.,center.y+q[1],q[2]-2392.)
   var n=Node3D.new()
@@ -86,11 +87,21 @@ func things():
  c.position.y=-.16
  lift_body.add_child(c)
  lift_body.sync_to_physics=false
+ lift_body.collision_layer=1|land().step.SOLID
  ctx.world.add_child(lift_body)
  lift_body.transform=lift.transform
  # The net is a floor that throws you back.
  var net=Vector3(G.net[0]-2400.,center.y+G.net[2]-.55,G.net[1]-2392.)
  for k in 3: map().add_deck(net,k*PI/3.,Vector2(8.9,5.1),net.y)
+ var mat=StaticBody3D.new()
+ var disc=CollisionShape3D.new()
+ disc.shape=CylinderShape3D.new()
+ disc.shape.radius=9.3
+ disc.shape.height=.2
+ mat.add_child(disc)
+ mat.collision_layer=1|land().step.SOLID
+ ctx.world.add_child(mat)
+ mat.position=net-Vector3.UP*.1
  flies=land().lights.specks(110,center+Vector3.UP*2.,Vector3(46,24,46),Color(1.5,2.3,.5),.024,0.,1.1)
  flies2=land().lights.specks(70,center+Vector3.UP*14.,Vector3(40,12,40),Color(.6,2.2,1.9),.026,0.,1.4)
  for f in [flies,flies2]:
@@ -226,15 +237,23 @@ func glide(dt):
    if ctx.key(KEY_D): want+=ahead.cross(Vector3.UP)
    if ctx.key(KEY_A): want-=ahead.cross(Vector3.UP)
    ride.v+=want*4.*dt
-   var p=ctx.origin+ride.v*dt
-   var q=land().slide(p,.36)
-   if q.distance_to(Vector3(p.x,q.y,p.z))>.02: ride.v=Vector3((q.x-ctx.origin.x)/maxf(dt,.001)*.3,ride.v.y,(q.z-ctx.origin.z)/maxf(dt,.001)*.3)
-   p.x=q.x
-   p.z=q.z
-   var floor_y=maxf(map().height(p),map().deck(Vector3(p.x,maxf(p.y,ctx.origin.y),p.z)))
-   if p.y<=floor_y and ride.v.y<0.:
-    p.y=floor_y
+   var S=land().step
+   S.stand=false
+   var was=ctx.origin
+   var got=S.go(was,ride.v*Vector3(1,0,1)*dt,ride.v.y*dt,ctx.height+.11)
+   var p=got[0]
+   if p.y<map().soil(p):
+    p.y=map().soil(p)
+    S.stand=true
+   # Walls take the speed out of you.
+   var real=(p-was)/maxf(dt,.0001)
+   if Vector2(real.x,real.z).length()<Vector2(ride.v.x,ride.v.z).length()*.6:
+    ride.v.x=real.x*.5
+    ride.v.z=real.z*.5
+   if got[1]: ride.v.y=minf(0.,ride.v.y)
+   if S.stand and ride.v.y<0.:
     if on_net(p) and ride.v.y<-4.:
+     S.stand=false
      ride.v=Vector3(ride.v.x*.3+(G.net[0]-2400.-p.x)*.25,ride.v.y*-.6,ride.v.z*.3+(G.net[1]-2392.-p.z)*.25)
      ctx.sound.own("cloth",5.,.8)
      ctx.sound.own("creak",-4.,1.4)

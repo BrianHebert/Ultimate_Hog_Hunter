@@ -474,11 +474,15 @@ func harden(key):
    n+=6
  var wood=PackedVector3Array()
  var stone=PackedVector3Array()
+ var mine=PackedVector3Array()
  var cells={}
  var rings={}
  var at=key.y*SIDE+key.x
  for i in range(first[at],first[at+1]):
   var t=thing(i)
+  if t[1]==24:
+   # A hedge gives to a bullet, not to you.
+   mine.append_array(Transform3D(Basis(Vector3.UP,t[3]).scaled(Vector3.ONE*t[2]),t[0])*land().lib.get("hedge_far",land().lib.hedge)[0].tris)
   if t[1] in SOFT: continue
   if LONG.has(t[1]):
    var lay=Transform3D(Basis(Vector3.UP,t[3]).scaled(Vector3.ONE*t[2]),t[0])
@@ -493,18 +497,26 @@ func harden(key):
    continue
   var rock=t[1] in ROCKS
   var r=.43*t[2] if rock else maxf(.16,WIDTH.get(t[1],.13)*t[2])
-  if rock and t[2]<.9: continue
+  if rock and t[2]<.45: continue
   var xf=Transform3D(Basis(Vector3.UP,t[3]).scaled(Vector3.ONE*t[2]),t[0])
   if rock: stone.append_array(xf*rock_tris[t[1]])
-  else: wood.append_array(xf*trunk_tris)
+  else: wood.append_array(xf*trunk_of.get(t[1],trunk_tris))
   var pad=[Vector2(t[0].x,t[0].z),r]
   var far=r+1.6
   into(cells,pad,far)
   into(rings,pad,far)
  var metal=PackedVector3Array()
  var soft=PackedVector3Array()
+ wood.append_array(baked.get(key,PackedVector3Array()))
+ for q in around_here.get(key,[]): hard_trim(q,mine)
  for q in around_here.get(key,[]): build_in(q,{"wood":wood,"stone":stone,"metal":metal,"dirt":soft,"glass":stone},cells,rings)
- return [faces,wood,stone,metal,soft,cells,rings]
+ return [faces,wood,stone,metal,soft,cells,rings,mine]
+
+# Railings, chairs and window bars stop you, though no bullet.
+func hard_trim(q,mine):
+ if not q[0].substr(0,3) in ["wt_","kn_","tr_","sw_","vi_","hl_","ic_","meg"]: return
+ for part in land().lib[q[0]]:
+  if part.name=="trim": mine.append_array(q[1]*part.tris)
 
 func into(cells,pad,far):
  for cx in range(floori((pad[0].x-far)/8.),floori((pad[0].x+far)/8.)+1):
@@ -517,7 +529,7 @@ func into(cells,pad,far):
 
 # Buildings, wrecks, rails and all the rest come from the file. They are drawn in
 # batches and only get solid where somebody is.
-const FREE=["kn_lantern","kn_caps0","kn_caps1","kn_caps2","kn_net","kn_boom","wt_weed","chair","fire","tyres"]
+const FREE=["kn_lantern","kn_net","wt_weed","chair","fire","tyres"]
 const THIN={"wt_lamp":.12,"ic_lamp":.35,"tr_lamp":.1,"sw_lamp":.12,"vi_lamp":.12,"hl_torch":.14,"cactus0":.35,"cactus1":.35,"mega0":3.,"mega1":3.,"streetlamp":.16,"mailbox":.2,"barrel":.32,"lantern":.1}
 var around_here={}       # chunk -> [[model, transform, walls, what it is made of]]
 # Everything out here knows where the sun is and which hills stand in front of it.
@@ -646,7 +658,7 @@ func set_scene():
    n.position=middle
    if key[1]<3000.: n.visibility_range_end=key[1]+({2600.:600.,1100.:300.,380.:160.}[key[1]])
 
-const MADE={"dam":"stone","mega_h":"wood","kn_deck":"wood","kn_decks":"wood","kn_main":"wood","kn_spiral":"wood","kn_tavern":"wood","kn_rail":"wood","kn_home0":"wood","kn_home1":"wood","kn_home2":"wood","kn_shop":"wood","kn_work":"wood","kn_mush":"wood","kn_hoist":"wood","kn_lift":"wood","kn_br_l0":"wood","kn_br_l3":"wood","kn_br_s0":"wood","kn_br_s3":"wood","wt_saloon":"wood","wt_bank":"wood","wt_sheriff":"wood","wt_store":"wood","wt_hotel":"wood","wt_barber":"wood","wt_coffin":"wood","wt_house":"wood","wt_gun":"wood","wt_livery":"wood","wt_smith":"wood","wt_chapel":"wood","wt_tank":"wood","wt_gate":"wood","wt_gallows":"wood","wt_hitch":"wood","wt_wagon":"wood","wt_stage":"wood","wt_lamp":"wood","cactus0":"dirt","cactus1":"dirt","ic_igloo0":"dirt","ic_igloo1":"dirt","ic_hall":"dirt","ic_wall":"dirt","ic_man":"dirt","ic_gate":"stone","ic_tower":"stone","ic_hog":"stone","ic_sled":"wood","ic_rack":"wood","ic_shelter":"wood","mega0":"wood","mega1":"wood","tr_deck":"wood","tr_bridge":"wood","tr_hut0":"wood","tr_hut1":"wood","tr_hut2":"wood","tr_shop":"wood","tr_nest":"wood","tr_ladder16":"wood","tr_ladder10":"wood","tr_lamp":"wood","tr_sign":"wood","sw_walk":"wood","sw_plat":"wood","sw_hut0":"wood","sw_hut1":"wood","sw_bait":"wood","sw_bar":"wood","sw_boat":"wood","sw_traps":"wood","sw_net":"wood","sw_lamp":"wood","sw_gate":"wood","vi_cart":"wood","vi_sign":"wood","vi_hall":"wood","hl_mead":"wood","hl_long0":"wood","hl_long1":"wood","hl_wall":"wood","hl_gate":"wood","hl_tower":"wood","hl_ship":"wood","hl_torch":"wood","hl_rack":"wood","tank":"metal","hangar":"metal","engine":"metal","boxcar0":"metal","boxcar1":"metal","container0":"metal","container1":"metal","container2":"metal","pylon":"metal","radio":"metal","watertower":"metal","ferris":"metal","carousel":"wood","fuselage":"metal","wing":"metal","tail":"metal","digger":"metal","conveyor":"metal","liftpost":"metal","turbine":"metal","trailer0":"metal","trailer1":"metal","diner":"metal","stilt":"wood","sawmill":"wood","logstack":"wood","house0":"wood","house1":"wood","house2":"wood","house3":"wood","skilodge":"wood","boat":"wood","billboard0":"wood","billboard1":"wood","sandbags":"dirt","bushwall":"dirt","tentbig":"dirt"}
+const MADE={"dam":"stone","mega_h":"wood","mega_s":"wood","kn_deck":"wood","kn_decks":"wood","kn_main":"wood","kn_spiral":"wood","kn_tavern":"wood","kn_rail":"wood","kn_home0":"wood","kn_home1":"wood","kn_home2":"wood","kn_shop":"wood","kn_work":"wood","kn_mush":"wood","kn_hoist":"wood","kn_lift":"wood","kn_br_l0":"wood","kn_br_l3":"wood","kn_br_s0":"wood","kn_br_s3":"wood","wt_saloon":"wood","wt_bank":"wood","wt_sheriff":"wood","wt_store":"wood","wt_hotel":"wood","wt_barber":"wood","wt_coffin":"wood","wt_house":"wood","wt_gun":"wood","wt_livery":"wood","wt_smith":"wood","wt_chapel":"wood","wt_tank":"wood","wt_gate":"wood","wt_gallows":"wood","wt_hitch":"wood","wt_wagon":"wood","wt_stage":"wood","wt_lamp":"wood","cactus0":"dirt","cactus1":"dirt","ic_igloo0":"dirt","ic_igloo1":"dirt","ic_hall":"dirt","ic_wall":"dirt","ic_man":"dirt","ic_gate":"stone","ic_tower":"stone","ic_hog":"stone","ic_sled":"wood","ic_rack":"wood","ic_shelter":"wood","mega0":"wood","mega1":"wood","tr_deck":"wood","tr_bridge":"wood","tr_hut0":"wood","tr_hut1":"wood","tr_hut2":"wood","tr_shop":"wood","tr_nest":"wood","tr_ladder16":"wood","tr_ladder10":"wood","tr_lamp":"wood","tr_sign":"wood","sw_walk":"wood","sw_plat":"wood","sw_hut0":"wood","sw_hut1":"wood","sw_bait":"wood","sw_bar":"wood","sw_boat":"wood","sw_traps":"wood","sw_net":"wood","sw_lamp":"wood","sw_gate":"wood","vi_cart":"wood","vi_sign":"wood","vi_hall":"wood","hl_mead":"wood","hl_long0":"wood","hl_long1":"wood","hl_wall":"wood","hl_gate":"wood","hl_tower":"wood","hl_ship":"wood","hl_torch":"wood","hl_rack":"wood","tank":"metal","hangar":"metal","engine":"metal","boxcar0":"metal","boxcar1":"metal","container0":"metal","container1":"metal","container2":"metal","pylon":"metal","radio":"metal","watertower":"metal","ferris":"metal","carousel":"wood","fuselage":"metal","wing":"metal","tail":"metal","digger":"metal","conveyor":"metal","liftpost":"metal","turbine":"metal","trailer0":"metal","trailer1":"metal","diner":"metal","stilt":"wood","sawmill":"wood","logstack":"wood","house0":"wood","house1":"wood","house2":"wood","house3":"wood","skilodge":"wood","boat":"wood","billboard0":"wood","billboard1":"wood","sandbags":"dirt","bushwall":"dirt","tentbig":"dirt"}
 
 # The power never quite went out in town. One lamp in three still burns, some badly.
 var flicker=[]
@@ -782,7 +794,8 @@ func extras(id,xf):
   "tr_lamp": knot_lamp(xf*Vector3(.45,1.8,0),"ffb860",15.,5.)
   "kn_lantern": knot_lamp(xf*Vector3(0,-1.2,0),"ffb050",26.,7.)
   "kn_caps0","kn_caps1","kn_caps2":
-   if fposmod(xf.origin.x*3.7+xf.origin.z*1.9,1.)<.5: knot_lamp(xf*Vector3(0,1.1,0),{"kn_caps0":"4fe8c8","kn_caps1":"6fc8f8","kn_caps2":"b08cf8"}[id],13.,3.6)
+   knot_lamp(xf*Vector3(0,.95,0),{"kn_caps0":"4fe8c8","kn_caps1":"6fc8f8","kn_caps2":"b08cf8"}[id],11.,3.4)
+   land().lights.lamps.back()[0].distance_fade_begin=55.
   "sw_lamp": lamp_at(xf*Vector3(.7,1.8,0),"b8ff8a",12.,1.9)
   "vi_lamp": lamp_at(xf*Vector3(0,3.1,0),"ffd08a",14.,2.2)
   "hl_torch":
@@ -1224,9 +1237,20 @@ func finish(id,out):
     c.shape.backface_collision=true
     c.shape.set_faces(out[k])
     b.add_child(c)
-    b.collision_layer=1|land().SHOT
+    b.collision_layer=1|land().SHOT|land().step.SOLID
     b.collision_mask=0
     if k: b.set_meta("stuff",["","wood","stone","metal","dirt"][k])
+    ctx.world.add_child(b)
+    bodies.append(b)
+   if not out[7].is_empty():
+    var b=StaticBody3D.new()
+    var c=CollisionShape3D.new()
+    c.shape=ConcavePolygonShape3D.new()
+    c.shape.backface_collision=true
+    c.shape.set_faces(out[7])
+    b.add_child(c)
+    b.collision_layer=land().step.SOLID
+    b.collision_mask=0
     ctx.world.add_child(b)
     bodies.append(b)
    solid[key]=[bodies,out[5],out[6]]
@@ -1329,9 +1353,68 @@ func toss_out(list,c,r):
    list[k].queue_free()
    list.erase(k)
 
+# The stem of a tree as it is drawn: eight sides, as thick as the model is near the ground.
+var trunk_of={}
+func trunk(kind):
+ var ring=[]
+ for y in [.12,.34]:
+  var far=[]
+  for part in land().lib[KINDS[kind]]:
+   if part.name in ["leaf","trim"]: continue
+   var t=part.tris
+   for i in range(0,t.size()-2,3):
+    for k in 3:
+     var a=t[i+k]
+     var b=t[i+(k+1)%3]
+     if (a.y-y)*(b.y-y)<0.:
+      var q=a.lerp(b,(y-a.y)/(b.y-a.y))
+      far.append(Vector2(q.x,q.z).length())
+  far.sort()
+  ring.append(far[far.size()/2] if far else .11)
+ var out=PackedVector3Array()
+ var r0=clampf(ring[0],.05,.5)
+ var r1=clampf(ring[1],.05,r0)
+ var hs=[[-.1,r0],[.34,r1],[3.1,r1*.75]]
+ for j in 2:
+  for i in 8:
+   var d=Vector3(sin(i*TAU/8.),0,cos(i*TAU/8.))
+   var e=Vector3(sin((i+1)*TAU/8.),0,cos((i+1)*TAU/8.))
+   var a=d*hs[j][1]+Vector3.UP*hs[j][0]
+   var b=e*hs[j][1]+Vector3.UP*hs[j][0]
+   var c=e*hs[j+1][1]+Vector3.UP*hs[j+1][0]
+   var f=d*hs[j+1][1]+Vector3.UP*hs[j+1][0]
+   out.append_array([a,b,c,a,c,f])
+ return out
+
+# All that was put up piece by piece, the lodge, the bridges, the farms, goes into the
+# ground of its chunk with the very shape it is drawn with.
+var baked={}
+const LOOSE=["skyline","flame","fire","visor","rug","puff","mirror","grass"]
+func bake():
+ baked={}
+ for n in ctx.world.find_children("*","MeshInstance3D",true,false):
+  bake_node(n)
+
+func bake_node(n):
+ if n.mesh==null or not n.mesh is ArrayMesh and not n.mesh is BoxMesh or not n.is_visible_in_tree(): return
+ if str(n.get_meta("id","")) in LOOSE or n.has_meta("loose"): return
+ var up=n.get_parent()
+ while up!=null and up!=ctx.world:
+  if str(up.get_meta("id","")) in LOOSE or up.has_meta("loose"): return
+  up=up.get_parent()
+ var xf=n.global_transform
+ var v=n.mesh.get_faces()
+ for i in range(0,v.size()-2,3):
+  var a=xf*v[i]
+  var key=chunk_of(a)
+  if not baked.has(key): baked[key]=PackedVector3Array()
+  baked[key].append_array([a,xf*v[i+1],xf*v[i+2]])
+
 func prepare():
  rock_tris={}
  for i in ROCKS: rock_tris[i]=land().lib[KINDS[i]][0].tris
+ trunk_of={}
+ for i in KINDS.size(): if land().lib.has(KINDS[i]) and not i in ROCKS and not i in SOFT and not LONG.has(i): trunk_of[i]=trunk(i)
  trunk_tris=PackedVector3Array()
  for i in 4:
   var a=Vector3(.11,-.15,0).rotated(Vector3.UP,i*TAU/4.)
@@ -2131,6 +2214,8 @@ func build():
  lakeside()
  for q in [[35,46,2.2],[19.5,36,1.],[20.6,36.6,.3]]: put("crate",Vector3(q[0],0,q[1]),q[2],Vector2(.38,.38),.7,1.2,200.)
  put("sign",Vector3(23.,0,8.6),0.,null,0.,1.1,200.)
+ for n in rotors: n.set_meta("loose",true)
+ bake()
 
 func begin():
  super()
@@ -2211,6 +2296,7 @@ func carry(dt):
  if climbing>0.:
   climb(dt)
   return true
+ if land().step.climb(dt): return true
  if knot!=null and knot.glide(dt): return true
  if land().looks.open: return true
  return ctx.porch.camera(dt)

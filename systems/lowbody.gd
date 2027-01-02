@@ -58,7 +58,7 @@ func state():
  elif seat==1: doing="drive"
  elif seat==-1: doing="ride"
  var out={"origin":ctx.origin,"yaw":ctx.yaw,"pitch":ctx.pitch,"velocity":ctx.speed,"vertical":ctx.vertical,"stride":ctx.stride,"height":ctx.height,
-  "air":not T.bed and doing=="" and ctx.origin.y>land().height(ctx.origin)+.07,"flat":T.bed or T.riding(),
+  "air":not T.bed and doing=="" and (not land().standing() if land().step.ready() else ctx.origin.y>land().height(ctx.origin)+.07),"flat":T.bed or T.riding(),
   "gun":A.id,"kit":k.duplicate(),"ads":a,"raise":A.raise,"cycle":A.cycle,"loading":(A.total-A.loading)/A.total if A.loading>0. else -1.,"reload":s.kind,"flash":A.flash,
   "sway":[A.e.root.position-rest,A.e.root.rotation-lean],"line":line,"deep":deep,"left":A.reach_l,"right":A.reach_r,"shift":A.reach_shift,"parts":parts,"loose":loose,
   "goggles":ctx.nv.amount(ctx.nv_down,ctx.nv_phase),"flip":land().looks.reaching(),"lost":ctx.lost,"swing":ctx.swing,
@@ -68,7 +68,10 @@ func state():
  if doing=="" and land().gaze.x!=0.: out.turn=clampf(land().gaze.x,-1.35,1.35)
  place_in_truck(out)
  var K=land().kit
- if doing=="" and land().map.home and land().map.knot!=null and land().map.knot.hang():
+ if doing=="" and land().step.busy():
+  out.grab=land().step.palms()
+  out.air=true
+ elif doing=="" and land().map.home and land().map.knot!=null and land().map.knot.hang():
   out.grab=land().map.knot.rig()
   out.air=true
  elif doing=="" and land().map.climbing>0.:
@@ -238,7 +241,10 @@ func arms_left(s):
 
 func floor_under(s,at):
  # Height of the ground below a point, in figure space.
- return 0. if s.flat else land().height(at)-s.origin.y
+ if s.flat: return 0.
+ var y=land().height(at)-s.origin.y
+ # On a floor high up the ground below is none of the feet's business.
+ return y if absf(y)<.55 or not land().map.home else 0.
 
 func sit(e,s):
  var torso=Transform3D(Basis(Vector3.UP,s.get("turn",0.) if s.doing=="aim" else 0.)*Basis(Vector3.RIGHT,-.05),e.parts.body.rest)

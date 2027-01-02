@@ -24,6 +24,7 @@ const KIND={
  "scout":[100.,60.,55.,1.45,4.8,.38,.86],
  "gunman":[100.,95.,60.,1.5,4.6,.38,.86]}
 
+var step=preload("res://systems/lowstep.gd").new(null)
 var arms
 var kit
 var foes
@@ -443,6 +444,8 @@ func build_world(place=""):
  index_pads()
  player()
  trucks.start()
+ step.ctx=ctx
+ step.build()
  lights.sky_life()
  lights.choose(lights.choice())
  lights.paint()
@@ -659,6 +662,8 @@ func pads_near(p):
  var list=cells.get(Vector2i(floori(p.x/8.),floori(p.z/8.)),[])
  if map.own_ground: list=list+map.pads_at(p)
  return list+pads.slice(loose_from) if pads.size()>loose_from else list
+
+func standing(): return step.stand if step.ready() else ctx.origin.y<=maxf(height(ctx.origin),map.deck(ctx.origin))+.02
 
 func slide(p,r):
  for q in pads_near(p):
@@ -2074,7 +2079,7 @@ func pressed(k):
   limbs.clear()
   for row in map.herd: add(row)
   ctx.say("EVERYTHING RESET",1.4)
- elif k==KEY_SPACE and down<=0. and limbs.legs()>0 and not (limbs.arms()>0 and trucks.vault()) and (trucks.bed or ctx.origin.y<=maxf(height(ctx.origin),map.deck(ctx.origin))+.02) and ctx.vertical<=0.: ctx.vertical=4.7*(.72 if limbs.legs()==1 else 1.)
+ elif k==KEY_SPACE and down<=0. and limbs.legs()>0 and not (limbs.arms()>0 and trucks.vault()) and not step.try() and (trucks.bed or standing()) and ctx.vertical<=0.: ctx.vertical=4.7*(.72 if limbs.legs()==1 else 1.)
 
 const LEAN=.4             # metres the head goes to the side
 
@@ -2200,16 +2205,19 @@ func walk(dt):
    next.x=e.p.x+gap.x
    next.z=e.p.z+gap.y
  if haul.hold: next=haul.tether(next)
- if not trucks.bed: next=slide(next,.36)
- if map.home and not trucks.bed: next=map.no_climb(ctx.origin,next)
+ var real=step.ready() and not trucks.bed
+ if step.stand==false and step.catch(dt): return
+ if not trucks.bed and not real: next=slide(next,.36)
+ if map.home and not trucks.bed and not real: next=map.no_climb(ctx.origin,next)
  ctx.vertical-=dt*13.
  next.y=ctx.origin.y+ctx.vertical*dt
  if trucks.bed: next=trucks.bed_step(next,dt)
- var floor_y=maxf(height(next),map.deck(next))
+ if real: next=step.walk(next,dt)
+ var floor_y=next.y if real else maxf(height(next),map.deck(next))
  # Wading is slow going.
  var deep=map.wet(next)
  if deep>0.: ctx.speed=ctx.speed.limit_length(lerpf(4.6,2.1,clampf(deep,0.,1.)))
- if trucks.bed: pass
+ if trucks.bed or real: pass
  elif next.y<=floor_y or (ctx.vertical<0. and next.y-floor_y<.14 and ctx.origin.y<=maxf(height(ctx.origin),map.deck(ctx.origin))+.02):
   next.y=floor_y
   ctx.vertical=0.
@@ -2222,6 +2230,7 @@ func walk(dt):
  if prone and down<=0. and limbs.legs()>0: eye=.4
  eye=lerpf(eye,.86,kit.crouched())
  if wire().helping>0. or limbs.low_work(): eye=minf(eye,.95)
+ if real: eye=step.headroom(eye)
  ctx.height=lerpf(ctx.height,eye,1.-exp(-dt*(4. if down>0. else 11.)))
  var bob=clampf(ctx.speed.length()/5.,0.,1.) if limbs.legs()==2 else 0.
  kick_rate+=(-190.*kick-17.*kick_rate)*dt
@@ -2349,7 +2358,10 @@ func run(dt):
  arms.tick(dt)
  kit.tick(dt)
  if puppet: shade.root.hide()
- if map.climbing>0. or map.riding or map.hub or ctx.porch.away():
+ if step.busy():
+  arms.holster()
+  step.hands()
+ elif map.climbing>0. or map.riding or map.hub or ctx.porch.away():
   arms.holster()
   if map.climbing>0.: map.hands()
   if map.porch() and ctx.porch.sheet=="GUN BENCH": ctx.porch.smith.hands()
