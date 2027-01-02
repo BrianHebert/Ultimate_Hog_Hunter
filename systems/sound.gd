@@ -364,7 +364,7 @@ func body_noise(dt):
  if not L.active() or L.map==null: return
  var walking=not L.trucks.riding() and L.puppet==null and L.down<=0. and L.map.climbing<=0. and not L.map.riding
  # Jumps and landings.
- var air=walking and ctx.vertical!=0. and not L.trucks.bed and (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else ctx.origin.y>maxf(L.height(ctx.origin),L.map.deck(ctx.origin))+.06)))))))))))))
+ var air=walking and ctx.vertical!=0. and not L.trucks.bed and (not L.standing() if L.step.ready() else ctx.origin.y>maxf(L.height(ctx.origin),L.map.deck(ctx.origin))+.06)
  if air:
   was_drop=minf(was_drop,ctx.vertical)
   if not was_air and ctx.vertical>1.: own("cloth",2.)
