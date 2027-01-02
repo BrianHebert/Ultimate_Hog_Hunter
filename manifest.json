@@ -1,7 +1,7 @@
 {
-"build": 63,
-"at": "f33c57a94a9f18939fa2b323700ec199c6d923fb",
-"note": "Driving: real hill physics, jump out while moving or rolling",
+"build": 64,
+"at": "fb5403a71d6f47d1a9ffd776a9bc25a92eec9098",
+"note": "Steering grips, trucks drive straight after crashes, new crash damage",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -84,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"eecd262c3ecab667b61ebb70835f3b181a1d1530d3ebc0ef99a3a8dc3d5b193f",
+"913f5d1da2feaf4deeccc9e55cbb350a20f12b3f507e87be85dbb77fdd3cb9bc",
 3
 ],
 "craft.gd": [
@@ -192,7 +192,7 @@
 14675
 ],
 "party.gd": [
-"0d6723ba2da85a0be13df64a04ef9fcd978a78e05d10e3380b57c286aab58bc9",
+"fcd94ec16228738cba43405718fb77085d3290de8299ba0de19f6c39aba026cc",
 19774
 ],
 "porch_session.gd": [
@@ -380,8 +380,8 @@
 22008
 ],
 "systems/lowtruck.gd": [
-"e4f0c8e615e6929173dd6b332790605c192537b13bf889074bd0e3b09d4486c8",
-83273
+"bd9ca0a8308a56ff5641453ddc43c44d57b5ed533929e0b32a411220185f17ba",
+88378
 ],
 "systems/lowwild.gd": [
 "9376c3306caf9092f5b73601d588ad39e7c2b958954f7b39cc5f8e70e098ef3d",
@@ -444,8 +444,8 @@
 10247
 ],
 "systems/truck_physics.gd": [
-"affac0c5d1ea5dea5d61c930168dd9e99acf095af2f44f3031050e8036ae32d7",
-12217
+"60471c337b81f740784b14c0a00025231ceaee45b343c4f578dcd668e3c4833c",
+12811
 ],
 "systems/turrets.gd": [
 "923a3bdfac737f03b0a243a4100e799720994d4d6cedb633cf210b1719538611",
