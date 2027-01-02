@@ -68,7 +68,10 @@ func state():
  if doing=="" and land().gaze.x!=0.: out.turn=clampf(land().gaze.x,-1.35,1.35)
  place_in_truck(out)
  var K=land().kit
- if doing=="" and land().map.climbing>0.:
+ if doing=="" and land().map.home and land().map.knot!=null and land().map.knot.hang():
+  out.grab=land().map.knot.rig()
+  out.air=true
+ elif doing=="" and land().map.climbing>0.:
   var h=land().map.rungs_at()
   out.grab=[h[0],h[1]]
   out.air=true

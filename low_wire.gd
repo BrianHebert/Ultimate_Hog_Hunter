@@ -666,7 +666,7 @@ func do_run_over(from,nid,damage,way,fast):
 
 func do_map(from,what,a): L().map.asked(from,what,a)
 
-func on_town(_from,what,a): if L().map.home: L().map.town.heard(what,a)
+func on_town(_from,what,a): if L().map.home: L().map.town.heard(what,a); L().map.knot.heard(what,a)
 func do_skip_time(_from):
  if L().map.home: L().map.skip_time()
 func do_noise(_from,p,radius): L().startle(minf(radius,90.),p)

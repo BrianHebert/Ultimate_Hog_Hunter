@@ -2016,6 +2016,7 @@ func startle(radius,at=null):
  if map.home and map.wild:
   map.wild.bang(at,radius)
   map.town.bang(at,radius)
+  map.knot.bang(at,radius)
  if not wire().boss():
   if ctx.elapsed>told_noise:
    told_noise=ctx.elapsed+.25

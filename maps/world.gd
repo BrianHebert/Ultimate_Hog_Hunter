@@ -95,6 +95,7 @@ func height(p):
 
 # The mountain lake behind the dam stands higher than all the rest.
 var town
+var knot
 var tarn=[]
 var tarn_cells={}         # eight metre squares the mountain lake covers
 var pond_near={}          # 64 m square -> ponds in it, each at its own height
@@ -516,7 +517,7 @@ func into(cells,pad,far):
 
 # Buildings, wrecks, rails and all the rest come from the file. They are drawn in
 # batches and only get solid where somebody is.
-const FREE=["wt_weed","chair","fire","tyres"]
+const FREE=["kn_lantern","kn_caps0","kn_caps1","kn_caps2","kn_net","kn_boom","wt_weed","chair","fire","tyres"]
 const THIN={"wt_lamp":.12,"ic_lamp":.35,"tr_lamp":.1,"sw_lamp":.12,"vi_lamp":.12,"hl_torch":.14,"cactus0":.35,"cactus1":.35,"mega0":3.,"mega1":3.,"streetlamp":.16,"mailbox":.2,"barrel":.32,"lantern":.1}
 var around_here={}       # chunk -> [[model, transform, walls, what it is made of]]
 # Everything out here knows where the sun is and which hills stand in front of it.
@@ -579,7 +580,7 @@ func worn(id):
  if k in ["hood","arch"]: return land().coat(8)
  if k in ["mono","rubb","bush"]: return land().coat(4)
  k=id.substr(0,3)
- if k in ["wt_","tr_","sw_","vi_","hl_","meg"]: return land().coat(3) if not id.begins_with("mega") else land().coat(4)
+ if k in ["wt_","kn_","tr_","sw_","vi_","hl_","meg"]: return land().coat(3) if not id.begins_with("mega") else land().coat(4)
  if id=="dam": return land().coat(1)
  return land().coat(0)
 
@@ -604,7 +605,9 @@ func set_scene():
   if not batches.has(key): batches[key]=[]
   batches[key].append(xf)
   if not made_of.has(id): made_of[id]=MADE.get(id,ctx.sound.stuff(id))
-  if id in FREE: continue
+  if id in FREE:
+   if id.begins_with("kn_"): extras(id,xf)
+   continue
   var c=chunk_of(xf.origin)
   if not around_here.has(c): around_here[c]=[]
   var walls=[]
@@ -643,7 +646,7 @@ func set_scene():
    n.position=middle
    if key[1]<3000.: n.visibility_range_end=key[1]+({2600.:600.,1100.:300.,380.:160.}[key[1]])
 
-const MADE={"dam":"stone","wt_saloon":"wood","wt_bank":"wood","wt_sheriff":"wood","wt_store":"wood","wt_hotel":"wood","wt_barber":"wood","wt_coffin":"wood","wt_house":"wood","wt_gun":"wood","wt_livery":"wood","wt_smith":"wood","wt_chapel":"wood","wt_tank":"wood","wt_gate":"wood","wt_gallows":"wood","wt_hitch":"wood","wt_wagon":"wood","wt_stage":"wood","wt_lamp":"wood","cactus0":"dirt","cactus1":"dirt","ic_igloo0":"dirt","ic_igloo1":"dirt","ic_hall":"dirt","ic_wall":"dirt","ic_man":"dirt","ic_gate":"stone","ic_tower":"stone","ic_hog":"stone","ic_sled":"wood","ic_rack":"wood","ic_shelter":"wood","mega0":"wood","mega1":"wood","tr_deck":"wood","tr_bridge":"wood","tr_hut0":"wood","tr_hut1":"wood","tr_hut2":"wood","tr_shop":"wood","tr_nest":"wood","tr_ladder16":"wood","tr_ladder10":"wood","tr_lamp":"wood","tr_sign":"wood","sw_walk":"wood","sw_plat":"wood","sw_hut0":"wood","sw_hut1":"wood","sw_bait":"wood","sw_bar":"wood","sw_boat":"wood","sw_traps":"wood","sw_net":"wood","sw_lamp":"wood","sw_gate":"wood","vi_cart":"wood","vi_sign":"wood","vi_hall":"wood","hl_mead":"wood","hl_long0":"wood","hl_long1":"wood","hl_wall":"wood","hl_gate":"wood","hl_tower":"wood","hl_ship":"wood","hl_torch":"wood","hl_rack":"wood","tank":"metal","hangar":"metal","engine":"metal","boxcar0":"metal","boxcar1":"metal","container0":"metal","container1":"metal","container2":"metal","pylon":"metal","radio":"metal","watertower":"metal","ferris":"metal","carousel":"wood","fuselage":"metal","wing":"metal","tail":"metal","digger":"metal","conveyor":"metal","liftpost":"metal","turbine":"metal","trailer0":"metal","trailer1":"metal","diner":"metal","stilt":"wood","sawmill":"wood","logstack":"wood","house0":"wood","house1":"wood","house2":"wood","house3":"wood","skilodge":"wood","boat":"wood","billboard0":"wood","billboard1":"wood","sandbags":"dirt","bushwall":"dirt","tentbig":"dirt"}
+const MADE={"dam":"stone","mega_h":"wood","kn_deck":"wood","kn_decks":"wood","kn_main":"wood","kn_spiral":"wood","kn_tavern":"wood","kn_rail":"wood","kn_home0":"wood","kn_home1":"wood","kn_home2":"wood","kn_shop":"wood","kn_work":"wood","kn_mush":"wood","kn_hoist":"wood","kn_lift":"wood","kn_br_l0":"wood","kn_br_l3":"wood","kn_br_s0":"wood","kn_br_s3":"wood","wt_saloon":"wood","wt_bank":"wood","wt_sheriff":"wood","wt_store":"wood","wt_hotel":"wood","wt_barber":"wood","wt_coffin":"wood","wt_house":"wood","wt_gun":"wood","wt_livery":"wood","wt_smith":"wood","wt_chapel":"wood","wt_tank":"wood","wt_gate":"wood","wt_gallows":"wood","wt_hitch":"wood","wt_wagon":"wood","wt_stage":"wood","wt_lamp":"wood","cactus0":"dirt","cactus1":"dirt","ic_igloo0":"dirt","ic_igloo1":"dirt","ic_hall":"dirt","ic_wall":"dirt","ic_man":"dirt","ic_gate":"stone","ic_tower":"stone","ic_hog":"stone","ic_sled":"wood","ic_rack":"wood","ic_shelter":"wood","mega0":"wood","mega1":"wood","tr_deck":"wood","tr_bridge":"wood","tr_hut0":"wood","tr_hut1":"wood","tr_hut2":"wood","tr_shop":"wood","tr_nest":"wood","tr_ladder16":"wood","tr_ladder10":"wood","tr_lamp":"wood","tr_sign":"wood","sw_walk":"wood","sw_plat":"wood","sw_hut0":"wood","sw_hut1":"wood","sw_bait":"wood","sw_bar":"wood","sw_boat":"wood","sw_traps":"wood","sw_net":"wood","sw_lamp":"wood","sw_gate":"wood","vi_cart":"wood","vi_sign":"wood","vi_hall":"wood","hl_mead":"wood","hl_long0":"wood","hl_long1":"wood","hl_wall":"wood","hl_gate":"wood","hl_tower":"wood","hl_ship":"wood","hl_torch":"wood","hl_rack":"wood","tank":"metal","hangar":"metal","engine":"metal","boxcar0":"metal","boxcar1":"metal","container0":"metal","container1":"metal","container2":"metal","pylon":"metal","radio":"metal","watertower":"metal","ferris":"metal","carousel":"wood","fuselage":"metal","wing":"metal","tail":"metal","digger":"metal","conveyor":"metal","liftpost":"metal","turbine":"metal","trailer0":"metal","trailer1":"metal","diner":"metal","stilt":"wood","sawmill":"wood","logstack":"wood","house0":"wood","house1":"wood","house2":"wood","house3":"wood","skilodge":"wood","boat":"wood","billboard0":"wood","billboard1":"wood","sandbags":"dirt","bushwall":"dirt","tentbig":"dirt"}
 
 # The power never quite went out in town. One lamp in three still burns, some badly.
 var flicker=[]
@@ -738,16 +741,25 @@ func lamp_at(at,color,far,power):
  n.distance_fade_begin=150.
  n.distance_fade_length=50.
 
+func knot_lamp(at,color,far,power):
+ lamp_at(at,color,far,power)
+ land().lights.lamps.back()[0].distance_fade_begin=75.
+ land().lights.lamps.back()[0].light_volumetric_fog_energy=.5
+
 func extras(id,xf):
  var yaw=xf.basis.get_euler().y
  var y=xf.origin.y
  for r in info.floors.get(id,[]):
   match r[0]:
-   "deck": add_deck(xf*Vector3(r[1],0,r[2]),yaw,Vector2(r[3],r[4]),y+r[5])
-   "ramp": add_ramp(xf*Vector3(r[1],0,r[2]),yaw,Vector2(r[3],r[4]),y+r[5],y+r[6])
+   "deck": add_deck(xf*Vector3(r[1],0,r[2]),yaw+(r[6] if r.size()>6 else 0.),Vector2(r[3],r[4]),y+r[5])
+   "ramp": add_ramp(xf*Vector3(r[1],0,r[2]),yaw+(r[7] if r.size()>7 else 0.),Vector2(r[3],r[4]),y+r[5],y+r[6])
    "lamp":
     lamp_at(xf*Vector3(r[1],r[2],r[3]),r[4],r[5],r[6])
-    land().lights.always.append(land().lights.lamps.back()[0])
+    var lamp=land().lights.lamps.back()[0]
+    lamp.distance_fade_begin=30.
+    lamp.distance_fade_length=12.
+    lamp.light_volumetric_fog_energy=0.
+    land().lights.always.append(lamp)
    "ladder": ladders.append([xf*Vector3(r[1],r[2],r[3]),xf*Vector3(r[4],r[5],r[6])])
  match id:
   "tr_deck":
@@ -767,7 +779,10 @@ func extras(id,xf):
    ladders.append([foot,xf*Vector3(0,16. if id=="tr_ladder16" else 10.,1.1)])
   "wt_lamp": lamp_at(xf*Vector3(.6,2.4,0),"ffb55a",13.,2.4)
   "ic_lamp": lamp_at(xf*Vector3(0,1.9,0),"ffc070",11.,1.8)
-  "tr_lamp": lamp_at(xf*Vector3(.45,1.8,0),"ffb860",11.,1.9)
+  "tr_lamp": knot_lamp(xf*Vector3(.45,1.8,0),"ffb860",15.,5.)
+  "kn_lantern": knot_lamp(xf*Vector3(0,-1.2,0),"ffb050",26.,7.)
+  "kn_caps0","kn_caps1","kn_caps2":
+   if fposmod(xf.origin.x*3.7+xf.origin.z*1.9,1.)<.5: knot_lamp(xf*Vector3(0,1.1,0),{"kn_caps0":"4fe8c8","kn_caps1":"6fc8f8","kn_caps2":"b08cf8"}[id],13.,3.6)
   "sw_lamp": lamp_at(xf*Vector3(.7,1.8,0),"b8ff8a",12.,1.9)
   "vi_lamp": lamp_at(xf*Vector3(0,3.1,0),"ffd08a",14.,2.2)
   "hl_torch":
@@ -851,9 +866,13 @@ func build_in(q,sorts,cells,rings):
  var up=xf.origin.y-soil(xf.origin)>1.6 and not q[0] in ["dam","watertower"]
  var back=xf.affine_inverse()
  for w in q[2]:
+  # A piece of a round wall stands turned.
+  var own=xf if w.size()<5 else xf*Transform3D(Basis(Vector3.UP,w[4]),Vector3(w[0].x,0,w[0].y))
+  if w.size()>4: w=[Vector2.ZERO,w[1],w[2],w[3]]
+  var flat_=Vector2(own.origin.x,own.origin.z)
   var far=(w[0].abs()+w[1]).length()*size
   # Some walls and furniture only stand on one floor.
-  into(cells,[flat,far,back,xf,w[0],w[1]]+([xf.origin.y] if up else ([xf.origin.y+w[2]*size,xf.origin.y+w[3]*size] if w.size()>2 else [])),far+1.6)
+  into(cells,[flat_,far,back if own==xf else own.affine_inverse(),own,w[0],w[1]]+([xf.origin.y+w[2]*size,xf.origin.y+w[3]*size] if w.size()>2 else ([xf.origin.y] if up else [])),far+1.6)
   if up or w.size()>2 and w[2]>1.: continue
   var step=.55/size
   var nx=maxi(1,ceili(w[1].x*2./step))
@@ -861,7 +880,7 @@ func build_in(q,sorts,cells,rings):
   for i in nx+1:
    for j in nz+1:
     if i>0 and i<nx and j>0 and j<nz: continue
-    var p=xf*Vector3(w[0].x-w[1].x+w[1].x*2.*i/nx,0,w[0].y-w[1].y+w[1].y*2.*j/nz)
+    var p=own*Vector3(w[0].x-w[1].x+w[1].x*2.*i/nx,0,w[0].y-w[1].y+w[1].y*2.*j/nz)
     into(rings,[Vector2(p.x,p.z),.15],.2)
 
 # ---------------------------------------------------------------- grass
@@ -1512,7 +1531,7 @@ func park(e,still):
 
 func killed(e):
  if e.has("site"): e.site[3]=maxi(0,e.site[3]-1)
-func sheltered(p): return Vector2(p.x,p.z).length()<78. or town!=null and Vector2(p.x-town.center.x,p.z-town.center.z).length()<92.
+func sheltered(p): return Vector2(p.x,p.z).length()<78. or town!=null and Vector2(p.x-town.center.x,p.z-town.center.z).length()<92. or knot!=null and not knot.hunt[0] and Vector2(p.x-knot.center.x,p.z-knot.center.z).length()<75.
 func left(): return land().actors.filter(func(e): return not e.dead and not e.person).size()
 
 # Dead things drift to the top.
@@ -1529,6 +1548,7 @@ func died(): return false
 
 func lost_all():
  if not wire().boss(): return
+ knot.lost()
  wire().wiped=0.
  wire().tell("EVERYBODY DOWN   /   BACK AT THE LODGE",3.)
  wire().spread("again",[])
@@ -2117,6 +2137,8 @@ func begin():
  wild=preload("res://systems/lowwild.gd").new(ctx)
  town=preload("res://systems/lowtown.gd").new(ctx)
  town.start()
+ knot=preload("res://systems/lowknot.gd").new(ctx)
+ knot.start()
  wild.start()
  thick=[.4,.7,1.,1.35][land().lights.step]
  ctx.earned=0
@@ -2159,6 +2181,8 @@ func tick(dt):
   stream()
  wild.tick(dt)
  town.tick(dt)
+ knot.tick(dt)
+ ctx.get_viewport().use_occlusion_culling=town.walled or knot.walled
  sun_to_all()
  burn()
  grass_mat.set_shader_parameter("who",ctx.origin)
@@ -2187,19 +2211,24 @@ func carry(dt):
  if climbing>0.:
   climb(dt)
   return true
+ if knot!=null and knot.glide(dt): return true
  if land().looks.open: return true
  return ctx.porch.camera(dt)
 
-func press(k): return town.press(k) or press_ladder(k)
-func snapshot(): return [clock,town.state()]
+func press(k): return town.press(k) or knot.press(k) or press_ladder(k)
+func mind(e,dt): return knot!=null and knot.mind(e,dt)
+func snapshot(): return [clock,town.state(),knot.state()]
 func receive(s):
  if absf(s[0]-clock)>1.: clock=s[0]
  if s.size()>1: town.receive(s[1])
+ if s.size()>2: knot.receive(s[2])
 
 # Guests ask for the trucks as well.
 func asked(_from,what,_a):
  if what=="trucks": bring_trucks()
- else: town.asked(what)
+ else:
+  town.asked(what)
+  knot.asked(what)
 func ping(body,at,s): return (not s.has("ghost") and town.ping(body)) or super(body,at,s)
 func bring_trucks():
  var T=land().trucks
@@ -2227,6 +2256,7 @@ func hud():
  if land().haul.hold: point_at(Vector3(SELL.x,soil(SELL)+.8,SELL.z),"SELL")
  hint_ladder()
  town.hud()
+ knot.hud()
  ctx.porch.home_hud()
 
 # A click on the field map puts you there, with the truck if you are at its wheel.

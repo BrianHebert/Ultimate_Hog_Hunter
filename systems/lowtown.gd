@@ -3,10 +3,13 @@ extends "res://systems/system.gd"
 # Dry Gulch: who lives there and what moves. Everybody walks a round that follows from
 # the time of day alone, so friends see the same people in the same places without a
 # word over the line. Only the bounty, the bell and the piano are told around.
+# The other towns build on this one, see lowknot.gd.
 const SPEED=1.25
 const SEEN=150.
 const JOBS=[["ONE-EYED EARL","titan",650],["MUD MABEL","pack",350],["BIG TUSK BILLY","titan",700],["THE DEACON","pack",400],["RUSTY KATE","titan",600],["LITTLE PETE","forager",250]]
 var G
+var key="gulch"
+var mine="wt_"            # what its buildings are called in the file
 var folk=[]
 var center
 var street               # along the main street
@@ -24,8 +27,9 @@ var weeds=[]
 var piano
 var tunes=[]
 var tune_on=0.
-var dust
 var near=false
+var walls
+var walled=false         # near enough for its walls to hide things
 var look_in=0.
 var creak=8.
 
@@ -35,7 +39,7 @@ func wire(): return ctx.party.wire
 func at(q): return Vector3(q[0]-2400.,G.level-28.+(q[1] if q.size()>3 else 0.),(q[2] if q.size()>3 else q[1])-2392.)
 
 func start():
- G=map().info.gulch
+ G=map().info[key]
  center=Vector3(G.at[0]-2400.,G.level-28.,G.at[1]-2392.)
  street=Vector3(cos(G.at[2]),0,-sin(G.at[2]))
  folk=[]
@@ -50,11 +54,10 @@ func start():
    sum+=nodes[i][1]+gap
   # A whole number of rounds fits into one day.
   var day=map().DAY+map().DUSK*2.+map().NIGHT
-  folk.append({"name":f[0],"look":f[1],"fit":f[2],"hat":f[3],"extra":f[4],"lines":f[6],"nodes":nodes,"times":times,"k":day/maxf(1.,roundf(day/sum))/sum,"long":sum,"lag":0.,"scare":0.,"says":0.,"line":randi(),"e":null,"side":Vector3.ZERO,"head":0.,"turn":0.,"beat":0.})
+  folk.append({"name":f[0],"look":f[1],"fit":f[2],"hat":f[3],"extra":f[4],"lines":f[6],"nodes":nodes,"times":times,"k":day/maxf(1.,roundf(day/sum))/sum,"long":sum,"lag":0.,"scare":0.,"says":0.,"line":randi(),"e":null,"side":Vector3.ZERO,"head":0.,"turn":0.,"beat":0.,"shout":""})
  poster=null
  bell=null
  piano=null
- dust=null
  beast=null
  row=null
  bounty=[-1,0,0,0]
@@ -62,6 +65,7 @@ func start():
  signs=[]
  weeds=[]
  things()
+ walls=hide_behind(func(id): return id.begins_with(mine))
 
 func put(id,p,yaw=0.):
  var n=land().piece(id,ctx.world)
@@ -207,8 +211,14 @@ func people(dt):
    made=true
    birth(f)
   var e=f.e
+  # Nobody looks at him: he only keeps his place.
+  var seen=far<5. or ctx.cam.is_position_in_frustum(q[0]+Vector3.UP) or ctx.cam.is_position_in_frustum(q[0]+Vector3.UP*2.3)
   e.root.show()
   f.beat+=dt
+  if not seen:
+   if f.tag.visible: f.tag.hide()
+   if far>16.: e.root.hide()
+   if (Engine.get_process_frames()+i)%20: continue
   var every=1 if far<22. else (2 if far<50. else 4)
   if (Engine.get_process_frames()+i)%every: continue
   show_one(f,q,far,f.beat)
@@ -272,12 +282,97 @@ func show_one(f,q,far,dt):
   s.height-=.07+.07*sin(T*7.8)
   for i in 2: s.grab[i]+=Vector3.UP*(.22+.16*sin(T*7.8+i*PI))
  land().body.pose(e,s,dt)
+ follow(f,far)
  var tag=f.tag
  tag.visible=close<7. and f.scare<=0. or f.says>0.
  if tag.visible:
   tag.position=p+Vector3.UP*((2.12 if q[2]!="sit" else 1.75)+(.16 if f.says>0. else 0.))
-  tag.text=f.name if f.says<=0. else f.lines[f.line%f.lines.size()]
+  if f.says<=0.: f.shout=""
+  tag.text=f.name if f.says<=0. else (f.shout if f.shout!="" else f.lines[f.line%f.lines.size()])
   tag.modulate=Color("ffe2a0") if f.says<=0. else Color.WHITE
+
+# A body is two dozen loose parts. Sewn into one skin, with a bone for every part, the
+# graphics card gets it in a single piece.
+func sew(f):
+ var e=f.e
+ var by={}
+ for n in e.root.find_children("*","MeshInstance3D",true,false):
+  if not n.is_visible_in_tree() or n.mesh==null or e.has("gun") and is_instance_valid(e.gun.root) and e.gun.root.is_ancestor_of(n): continue
+  var m=n.material_override
+  if not by.has(m): by[m]=[]
+  by[m].append(n)
+ var skel=Skeleton3D.new()
+ var skin=Skin.new()
+ f.bones=[]
+ var mesh=ArrayMesh.new()
+ var mats=[]
+ for m in by:
+  var v=PackedVector3Array()
+  var normals=PackedVector3Array()
+  var hue=PackedColorArray()
+  var bones=PackedInt32Array()
+  var weights=PackedFloat32Array()
+  for n in by[m]:
+   var b=skel.add_bone("b%d"%f.bones.size())
+   skin.add_bind(b,Transform3D.IDENTITY)
+   f.bones.append(n)
+   for k in n.mesh.get_surface_count():
+    var a=n.mesh.surface_get_arrays(k)
+    var list=a[Mesh.ARRAY_VERTEX]
+    var order=a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX]!=null and a[Mesh.ARRAY_INDEX].size() else range(list.size())
+    for i in order:
+     v.append(list[i])
+     normals.append(a[Mesh.ARRAY_NORMAL][i])
+     hue.append(a[Mesh.ARRAY_COLOR][i])
+     bones.append_array([b,0,0,0])
+     weights.append_array([1.,0.,0.,0.])
+  var arr=[]
+  arr.resize(Mesh.ARRAY_MAX)
+  arr[Mesh.ARRAY_VERTEX]=v
+  arr[Mesh.ARRAY_NORMAL]=normals
+  arr[Mesh.ARRAY_COLOR]=hue
+  arr[Mesh.ARRAY_BONES]=bones
+  arr[Mesh.ARRAY_WEIGHTS]=weights
+  mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+  mats.append(m)
+ for n in f.bones: n.visible=false
+ e.root.add_child(skel)
+ var one=MeshInstance3D.new()
+ one.mesh=mesh
+ one.skin=skin
+ for i in mats.size(): one.set_surface_override_material(i,mats[i])
+ one.custom_aabb=AABB(Vector3(-1.2,-1,-1.2),Vector3(2.4,4.2,2.4))
+ skel.add_child(one)
+ one.skeleton=NodePath("..")
+ f.skel=skel
+ f.one=one
+
+func follow(f,far):
+ if not f.has("skel"): sew(f)
+ var back=f.e.root.global_transform.affine_inverse()
+ for i in f.bones.size(): f.skel.set_bone_pose(i,back*f.bones[i].global_transform)
+ f.one.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far<26. else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Walls and roofs hide what lies behind them from the graphics card.
+func hide_behind(ids):
+ var v=PackedVector3Array()
+ for key in map().around_here:
+  for q in map().around_here[key]:
+   if not ids.call(q[0]): continue
+   for part in land().lib[q[0]]:
+    if part.name!="body": continue
+    for i in range(0,part.tris.size(),3):
+     var a=part.tris[i]
+     var b=part.tris[i+1]
+     var c=part.tris[i+2]
+     if (b-a).cross(c-a).length()>1.1: v.append_array([q[1]*a,q[1]*b,q[1]*c])
+ if v.is_empty(): return null
+ var shape=ArrayOccluder3D.new()
+ shape.set_arrays(v,PackedInt32Array(range(v.size())))
+ var n=OccluderInstance3D.new()
+ n.occluder=shape
+ ctx.world.add_child(n)
+ return n
 
 # ---------------------------------------------------------------- what you can do
 
@@ -470,13 +565,17 @@ func tick(dt):
   look_in=.3
   watch()
  near=far<260.
+ walled=far<140.
+ always(dt)
+ if near: people(dt)
+ if near: moves(dt)
+
+func always(dt):
  tune_on=maxf(0.,tune_on-dt)
- for w in weeds+wings.map(func(q): return q): w[0].visible=near
- if not near:
-  if dust: dust.hide()
-  return
+ for w in weeds+wings: w[0].visible=near
+
+func moves(dt):
  if fmod(ctx.elapsed,5.)<dt and bounty[2]==0: notice()
- people(dt)
  var T=map().clock
  ringing=maxf(0.,ringing-dt*.16)
  bell.rotation=Vector3(.75*ringing*sin((1.-ringing)*36.),G.bell[3],0)
@@ -508,42 +607,4 @@ func tick(dt):
  if creak<0.:
   creak=randf_range(9.,20.)
   ctx.sound.hear("creak",signs[randi()%signs.size()].position,-12.,.8)
- blow(far)
 
-func blow(far):
- if dust==null or not is_instance_valid(dust):
-  var many=MultiMesh.new()
-  many.transform_format=MultiMesh.TRANSFORM_3D
-  many.use_custom_data=true
-  many.mesh=QuadMesh.new()
-  many.mesh.size=Vector2(.5,.07)
-  many.instance_count=260
-  for i in 260:
-   many.set_instance_transform(i,Transform3D.IDENTITY)
-   many.set_instance_custom_data(i,Color(randf(),randf(),randf(),randf()))
-  dust=MultiMeshInstance3D.new()
-  dust.multimesh=many
-  dust.custom_aabb=AABB(Vector3(-9000,-500,-9000),Vector3(18000,1500,18000))
-  var m=ShaderMaterial.new()
-  m.shader=Shader.new()
-  m.shader.code="""shader_type spatial;
-render_mode unshaded,shadows_disabled,cull_disabled,depth_draw_never;
-uniform float much=0.;uniform vec3 tint=vec3(1.);uniform vec3 way=vec3(1.,0.,0.);uniform float floor_y=0.;varying float a;
-void vertex(){
- vec3 box=vec3(44.,1.,44.);vec3 p=INSTANCE_CUSTOM.xyz*box;float s=INSTANCE_CUSTOM.w;
- p+=way*TIME*(3.5+4.*s);vec3 c=CAMERA_POSITION_WORLD;
- p.xz=mod(p.xz-c.xz+22.,44.)-22.+c.xz;p.y=floor_y+.05+INSTANCE_CUSTOM.y*INSTANCE_CUSTOM.y*1.5+.15*sin(TIME*2.+s*30.);
- a=much*(.35+.65*smoothstep(.2,.9,sin(TIME*.35+p.x*.05)*.5+.5))*(1.-smoothstep(13.,21.,length(p.xz-c.xz)))*smoothstep(1.5,4.,length(p-c));
- POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p+way*VERTEX.x*(1.+s)+vec3(0.,VERTEX.y,0.),1.);
-}
-void fragment(){vec2 q=abs(UV-.5)*2.;ALBEDO=tint;ALPHA=a*.34*(1.-smoothstep(.2,1.,q.x))*(1.-smoothstep(.3,1.,q.y));}"""
-  dust.material_override=m
-  ctx.world.add_child(land().off(dust))
- dust.visible=far<130.
- var m=dust.material_override
- var inside=map().deck(ctx.origin)>ctx.origin.y-.3
- var was=m.get_shader_parameter("much")
- m.set_shader_parameter("much",move_toward(was if was!=null else 0.,0. if inside else 1.-smoothstep(80.,130.,far),.02))
- m.set_shader_parameter("way",street)
- m.set_shader_parameter("floor_y",map().soil(ctx.origin))
- m.set_shader_parameter("tint",Vector3(.06,.06,.08).lerp(Vector3(.93,.78,.58),clampf(1.-land().lights.turn,0.,1.)))
