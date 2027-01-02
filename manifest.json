@@ -1,7 +1,7 @@
 {
-"build": 65,
-"at": "a7093d58686e9867399fe16de195b39e82ca4e06",
-"note": "Trucks are heavy: slower to speed up, steep hills stop them",
+"build": 66,
+"at": "04edb6870ef2a598ba98fb102c064d1a2c2829b7",
+"note": "Trucks can jump over rocks, logs and low things, and roll over small ones",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -84,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"979b894f2d91bf199766571d58024f020d1a44a417da5f48e1fa1cdf554a14f5",
+"8e37bed9dff3949ffd23ae638260dff869f5cc26e551f2a9e5e289a8888949fa",
 3
 ],
 "craft.gd": [
@@ -164,8 +164,8 @@
 4232
 ],
 "maps/world.gd": [
-"373ae17c3b139ecad9423ed64ba67fcc19ba9c9a63f0c94b42a7fbefa260aabd",
-98210
+"f66142d52c7cd8050427922d3f9b92fbe36ec6d262c818a5cdaaa1abbcbe1b9a",
+98765
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -380,8 +380,8 @@
 22008
 ],
 "systems/lowtruck.gd": [
-"61379603c39af26916c9b93b8966f02b2c9fb65a6bc6510f174d2d7993255dcd",
-88564
+"38207bc10d29b30ff248bc7b41dc303d4a2f9c9357df5df7832ef473cbd0aa38",
+90158
 ],
 "systems/lowwild.gd": [
 "9376c3306caf9092f5b73601d588ad39e7c2b958954f7b39cc5f8e70e098ef3d",
