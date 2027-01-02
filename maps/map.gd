@@ -230,7 +230,7 @@ func climb(dt):
  ctx.cam.rotation=Vector3(ctx.pitch,ctx.yaw,.025*sin(tall*step*PI*.5))
  if climbing<=0.:
   ctx.origin=climb_b
-  if not rise: ctx.origin.y=height(ctx.origin)
+  if not rise: ctx.origin.y=maxf(climb_b.y,height(ctx.origin))
 
 # Both mitts take turns on the rungs.
 func rungs_at():

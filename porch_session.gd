@@ -220,10 +220,15 @@ func input(e):
 # A gun that is yours comes off the wall. One that is not can be bought.
 func reach_for(i):
  g.selected=i
- if i in g.data.owned: open("GUN BENCH")
+ var shop=lodge().shops if lodge().shops!=null and lodge().shops.at_wall() else null
+ if i in g.data.owned:
+  if shop: shop.take(i)
+  else: open("GUN BENCH")
  else:
   g.click(["buy_gun"],Vector2.ZERO)
-  if i in g.data.owned: g.say(g.guns[i][0].to_upper()+"   IS YOURS",2.)
+  if i in g.data.owned:
+   if shop: shop.take(i)
+   g.say(g.guns[i][0].to_upper()+"   IS YOURS",2.)
 
 func sheet_input(e):
  if sheet=="GUN BENCH": return smith.input(e)

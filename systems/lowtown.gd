@@ -36,16 +36,16 @@ var creak=8.
 func land(): return ctx.lowland
 func map(): return ctx.lowland.map
 func wire(): return ctx.party.wire
-func at(q): return Vector3(q[0]-2400.,G.level-28.+(q[1] if q.size()>3 else 0.),(q[2] if q.size()>3 else q[1])-2392.)
+func at(q): return Vector3(q[0]-1552.,G.level-28.+(q[1] if q.size()>3 else 0.),(q[2] if q.size()>3 else q[1])-2168.)
 
 func start():
  G=map().info[key]
- center=Vector3(G.at[0]-2400.,G.level-28.,G.at[1]-2392.)
+ center=Vector3(G.at[0]-1552.,G.level-28.,G.at[1]-2168.)
  street=Vector3(cos(G.at[2]),0,-sin(G.at[2]))
  folk=[]
  for f in G.folk:
   var nodes=[]
-  for q in f[5]: nodes.append([Vector3(q[0]-2400.,center.y+q[1],q[2]-2392.),float(q[3]),q[4],q[5]])
+  for q in f[5]: nodes.append([Vector3(q[0]-1552.,center.y+q[1],q[2]-2168.),float(q[3]),q[4],q[5]])
   var times=[]
   var sum=0.
   for i in nodes.size():
@@ -126,7 +126,7 @@ func things():
     tunes.append(s)
  notice()
 
-func house(q): return Transform3D(Basis(Vector3.UP,q[2]),Vector3(q[0]-2400.,center.y,q[1]-2392.))
+func house(q): return Transform3D(Basis(Vector3.UP,q[2]),Vector3(q[0]-1552.,center.y,q[1]-2168.))
 
 # ---------------------------------------------------------------- where everybody is
 
@@ -436,7 +436,7 @@ func hud():
 
 func lair():
  var q=G.lairs[bounty[1]]
- var p=Vector3(q[0]-2400.,0,q[1]-2392.)
+ var p=Vector3(q[0]-1552.,0,q[1]-2168.)
  return Vector3(p.x,map().soil(p)+1.5,p.z)
 
 func platform(): return at(G.plat)

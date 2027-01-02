@@ -31,8 +31,8 @@ func _init(session):
 
 func tree(i):
  var q=G.trees[i]
- return Vector3(q[0]-2400.,center.y+q[2],q[1]-2392.)
-func spot3(q): return Vector3(q[0]-2400.,center.y+q[1],q[2]-2392.)
+ return Vector3(q[0]-1552.,center.y+q[2],q[1]-2168.)
+func spot3(q): return Vector3(q[0]-1552.,center.y+q[1],q[2]-2168.)
 
 func rope(a,b,wide,color):
  var list=[]
@@ -58,15 +58,15 @@ func things():
  ropes=[]
  lines=[]
  for z in G.zips:
-  var a=Vector3(z[0]-2400.,center.y+z[1],z[2]-2392.)
-  var b=Vector3(z[3]-2400.,center.y+z[4],z[5]-2392.)
+  var a=Vector3(z[0]-1552.,center.y+z[1],z[2]-2168.)
+  var b=Vector3(z[3]-1552.,center.y+z[4],z[5]-2168.)
   lines.append([a,b])
   ctx.world.add_child(rope(a+Vector3.UP*(HANG+.45),b+Vector3.UP*HANG,.022,Color("2b2f33")))
   if z[4]<1.:          # the far end stands in the wood on a post of its own
    var n=map().plank(b+Vector3.UP*1.1+(b-a).normalized()*Vector3(1,0,1)*.8,Vector3(.24,3.,.24),Color("7d5c3c"))
    map().bake_node(n)
  for q in G.swings:
-  var p=Vector3(q[0]-2400.,center.y+q[1],q[2]-2392.)
+  var p=Vector3(q[0]-1552.,center.y+q[1],q[2]-2168.)
   var n=Node3D.new()
   ctx.world.add_child(n)
   n.position=p
@@ -75,7 +75,7 @@ func things():
   n.add_child(m)
   ropes.append([n,p,Vector3(q[3],0,q[4]).normalized(),center.y+q[5],0.])
  var q=G.lift
- lift=put("kn_lift",Vector3(q[0]-2400.,center.y+q[4],q[1]-2392.),q[2])
+ lift=put("kn_lift",Vector3(q[0]-1552.,center.y+q[4],q[1]-2168.),q[2])
  map().add_deck(lift.position,q[2],Vector2(1.65,1.75),lift.position.y)
  lift_deck=map().decks.back()
  lift_y=q[4]
@@ -91,7 +91,7 @@ func things():
  ctx.world.add_child(lift_body)
  lift_body.transform=lift.transform
  # The net is a floor that throws you back.
- var net=Vector3(G.net[0]-2400.,center.y+G.net[2]-.55,G.net[1]-2392.)
+ var net=Vector3(G.net[0]-1552.,center.y+G.net[2]-.55,G.net[1]-2168.)
  for k in 3: map().add_deck(net,k*PI/3.,Vector2(8.9,5.1),net.y)
  var mat=StaticBody3D.new()
  var disc=CollisionShape3D.new()
@@ -255,7 +255,7 @@ func glide(dt):
    if S.stand and ride.v.y<0.:
     if on_net(p) and ride.v.y<-4.:
      S.stand=false
-     ride.v=Vector3(ride.v.x*.3+(G.net[0]-2400.-p.x)*.25,ride.v.y*-.6,ride.v.z*.3+(G.net[1]-2392.-p.z)*.25)
+     ride.v=Vector3(ride.v.x*.3+(G.net[0]-1552.-p.x)*.25,ride.v.y*-.6,ride.v.z*.3+(G.net[1]-2168.-p.z)*.25)
      ctx.sound.own("cloth",5.,.8)
      ctx.sound.own("creak",-4.,1.4)
     else:
@@ -271,7 +271,7 @@ func glide(dt):
  ctx.cam.rotation=Vector3(ctx.pitch,ctx.yaw,.03*sin(ctx.elapsed*2.) if ride!=null and ride.kind!="fly" else 0.)
  return true
 
-func on_net(p): return Vector2(p.x-G.net[0]+2400.,p.z-G.net[1]+2392.).length()<9.6 and absf(p.y-(center.y+G.net[2]-.55))<.7
+func on_net(p): return Vector2(p.x-G.net[0]+1552.,p.z-G.net[1]+2168.).length()<9.6 and absf(p.y-(center.y+G.net[2]-.55))<.7
 
 func always(dt):
  flies.visible=near and land().lights.turn>.4

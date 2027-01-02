@@ -9,7 +9,7 @@ const FILE="res://models/world.bin"
 const N=1408
 const CELL=4.
 const HALF=2816.
-const OFF=Vector2(2400,2392)
+const OFF=Vector2(1552,2168)
 const LEVEL=28.          # height of the lodge yard in the file
 const WATER=-28.         # where every lake and river stands
 const SWIM=1.25          # your feet never hang deeper than this
@@ -100,6 +100,8 @@ func height(p):
 var town
 var knot
 var frost
+var shops
+var swim
 var tarn=[]
 var tarn_cells={}         # eight metre squares the mountain lake covers
 var pond_near={}          # 64 m square -> ponds in it, each at its own height
@@ -147,6 +149,7 @@ func wet(p):
 # Over deep water you float with your shoulders out.
 func deck(p):
  var w=water_level(p)
+ if swim!=null and swim.on and Vector2(p.x-ctx.origin.x,p.z-ctx.origin.z).length()<1.: return super(p)
  if p.y<w+1. and soil(p)<w-SWIM and on_bridge(p)==-INF: return maxf(w-SWIM,super(p))
  return super(p)
 
@@ -190,10 +193,10 @@ uniform sampler2D far:filter_linear_mipmap,repeat_disable;
 uniform vec3 paint[32];
 uniform vec2 snap; uniform float cell=4.; uniform float rim=64.; uniform vec2 eye;
 uniform float cover=0.; uniform vec4 inner=vec4(0.);
-const vec2 OFF=vec2(2400.,2392.);
+const vec2 OFF=vec2(1552.,2168.);
 varying vec3 at;varying float sunny;
 uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
-float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
+float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(1552.,2168.)+2816.)/5632.,0.).r;}
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
 float h(vec2 p){ivec2 i=clamp(ivec2(round((p+OFF+2816.)/4.)),ivec2(0),ivec2(1408));return texelFetch(tall,i,0).r-28.;}
 void vertex(){
@@ -284,9 +287,9 @@ void fragment(){
  float away=length(at-CAMERA_POSITION_WORLD);
  n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(60.,700.,away)));
  NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
- vec2 on=(at.xz+vec2(2400.,2392.)+2816.)/5632.;float deep=level-(texture(tall,on).r-28.);vec2 off=abs(on-.5);deep=mix(deep,14.,smoothstep(.492,.499,max(off.x,off.y)));
+ vec2 on=(at.xz+vec2(1552.,2168.)+2816.)/5632.;float deep=level-(texture(tall,on).r-28.);vec2 off=abs(on-.5);deep=mix(deep,14.,smoothstep(.492,.499,max(off.x,off.y)));
  ALBEDO=lin(mix(vec3(.43,.66,.64),vec3(.17,.38,.47),smoothstep(.2,6.,deep))+.03*fract(sin(dot(i,vec2(12.98,78.2)))*43758.5));
- vec2 bog=(at.xz+vec2(2400.,2392.)-vec2(-1774.,1154.))/vec2(620.,395.);ALBEDO=mix(ALBEDO,lin(vec3(.36,.42,.27)),.85*(1.-smoothstep(.75,1.15,length(bog))));
+ vec2 bog=(at.xz+vec2(1552.,2168.)-vec2(-2027.,366.))/vec2(620.,395.);ALBEDO=mix(ALBEDO,lin(vec3(.36,.42,.27)),.85*(1.-smoothstep(.75,1.15,length(bog))));
  ROUGHNESS=.14;METALLIC=.1;SPECULAR=.7;
  ALPHA=mix(mix(.55,.93,smoothstep(.0,3.5,deep)),.98,pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.));
 }"""
@@ -513,13 +516,14 @@ func harden(key):
  var metal=PackedVector3Array()
  var soft=PackedVector3Array()
  wood.append_array(baked.get(key,PackedVector3Array()))
+ for q in boards.get(key,[]):
+  for f in cube(q[1],Color.WHITE): wood.append_array(PackedVector3Array([q[0]*f[0],q[0]*f[1],q[0]*f[2]]))
  for q in around_here.get(key,[]): hard_trim(q,mine)
  for q in around_here.get(key,[]): build_in(q,{"wood":wood,"stone":stone,"metal":metal,"dirt":soft,"glass":stone},cells,rings)
  return [faces,wood,stone,metal,soft,cells,rings,mine]
 
 # Railings, chairs and window bars stop you, though no bullet.
 func hard_trim(q,mine):
- if not q[0].substr(0,3) in ["wt_","kn_","fr_","tr_","sw_","vi_","hl_","ic_","meg"]: return
  for part in land().lib[q[0]]:
   if part.name=="trim": mine.append_array(q[1]*part.tris)
 
@@ -534,7 +538,7 @@ func into(cells,pad,far):
 
 # Buildings, wrecks, rails and all the rest come from the file. They are drawn in
 # batches and only get solid where somebody is.
-const FREE=["fr_hole","fr_flag0","fr_flag1","kn_lantern","kn_net","wt_weed","chair","fire","tyres"]
+const FREE=["fr_hole","fr_flag0","fr_flag1","kn_lantern","kn_net","wt_weed","chair"]
 const THIN={"wt_lamp":.12,"ic_lamp":.35,"tr_lamp":.1,"sw_lamp":.12,"vi_lamp":.12,"hl_torch":.14,"cactus0":.35,"cactus1":.35,"mega0":3.,"mega1":3.,"streetlamp":.16,"mailbox":.2,"barrel":.32,"lantern":.1}
 var around_here={}       # chunk -> [[model, transform, walls, what it is made of]]
 # Everything out here knows where the sun is and which hills stand in front of it.
@@ -611,7 +615,9 @@ func set_scene():
   if not L.lib.has(id): continue
   # The old shop fronts look the other way from everything else.
   var turn=PI if id.begins_with("shop") or id.begins_with("flat") else 0.
-  var xf=Transform3D(Basis(Vector3.UP,q[4]+turn).scaled(Vector3.ONE*q[5]),Vector3(q[1]-OFF.x,q[2]-LEVEL,q[3]-OFF.y))
+  var set=Basis(Vector3.UP,q[4]+turn).scaled(Vector3.ONE*q[5])
+  if q.size()>6: set=Basis(Quaternion(Vector3.UP,Vector3(q[6],1.,q[7]).normalized()))*set
+  var xf=Transform3D(set,Vector3(q[1]-OFF.x,q[2]-LEVEL,q[3]-OFF.y))
   var box=L.lib[id][0].box
   if L.lib[id][0].name!="body" or not L.lib[id].any(func(row): return row.name in ["trim","leaf"]):
    for row in L.lib[id].slice(1): box=box.merge(row.box)
@@ -931,7 +937,7 @@ render_mode cull_disabled,shadows_disabled;
 uniform vec3 who;uniform float reach=100.;uniform float cover=0.;
 varying vec3 tint;varying float up;varying float sunny;
 uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
-float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
+float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(1552.,2168.)+2816.)/5632.,0.).r;}
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
 float cloud(vec2 p){
  p=p*.021+TIME*vec2(.012,.007);
@@ -1450,10 +1456,10 @@ uniform vec2 here=vec2(-99.); uniform float reach=0.;
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
 varying float tone;varying float sunny;
 uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
-float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
+float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(1552.,2168.)+2816.)/5632.,0.).r;}
 void vertex(){
  sunny=behind(MODEL_MATRIX[3].xyz+vec3(0.,5.,0.));
- vec2 c=floor((MODEL_MATRIX[3].xz+vec2(2400.,2392.)+2816.)/128.)-here;
+ vec2 c=floor((MODEL_MATRIX[3].xz+vec2(1552.,2168.)+2816.)/128.)-here;
  if(max(abs(c.x),abs(c.y))<=reach+.5)VERTEX=vec3(0.);
  tone=.9+.2*fract(MODEL_MATRIX[3].x*3.17+MODEL_MATRIX[3].z*1.73);
 }
@@ -2019,6 +2025,11 @@ func wires():
    s=(q-p).normalized().cross(Vector3.UP)*wide
    list.append([p-s,q-s,q+s,Color("2b2f33")])
    list.append([p-s,q+s,p+s,Color("2b2f33")])
+ for row in info.lines:
+  for i in row.size()-1:
+   var a=row[i]
+   var b=row[i+1]
+   for arm in [-.9,.9]: rope.call(Vector3(a[0]-OFF.x,a[1]-LEVEL,a[2]-OFF.y)+Vector3(cos(a[3]),0,-sin(a[3]))*arm,Vector3(b[0]-OFF.x,b[1]-LEVEL,b[2]-OFF.y)+Vector3(cos(b[3]),0,-sin(b[3]))*arm,.9,.011)
  var was=null
  for w in info.wires:
   if int(w[4]): was=null
@@ -2048,6 +2059,86 @@ func wires():
   ctx.world.add_child(b)
   b.position=Vector3(q[0]-OFF.x,q[1]-LEVEL,q[2]-OFF.y)
   rotors.append(b)
+
+# Painted boards: one sheet of paintings, cut up over a few big meshes, and the wood that holds them.
+func signs():
+ var L=land()
+ var img=Image.load_from_file("res://models/signs.webp")
+ img.generate_mipmaps()
+ var mat=StandardMaterial3D.new()
+ mat.albedo_texture=ImageTexture.create_from_image(img)
+ mat.roughness=.9
+ mat.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
+ mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+ var cells={}
+ for q in info.paints:
+  var c=Vector2i(floori(q[1]/256.),floori(q[3]/256.))
+  if not cells.has(c): cells[c]=[[],[]]
+  cells[c][0].append(q)
+ for q in info.posts:
+  var c=Vector2i(floori(q[0]/256.),floori(q[2]/256.))
+  if not cells.has(c): cells[c]=[[],[]]
+  cells[c][1].append(q)
+ for c in cells:
+  var mid=Vector3(c.x*256.+128.-OFF.x,0,c.y*256.+128.-OFF.y)
+  var V=PackedVector3Array()
+  var U=PackedVector2Array()
+  var M=PackedVector3Array()
+  for q in cells[c][0]:
+   var t=Basis(Vector3.UP,q[4])
+   var o=Vector3(q[1]-OFF.x,q[2]-LEVEL,q[3]-OFF.y)-mid
+   var a=t*Vector3(q[5]*.5,0,0)
+   var b=Vector3(0,q[6]*.5,0)
+   var r=info.tiles[int(q[0])]
+   # You look at the side that faces -z: its left is +x.
+   var p=[o+a+b,o-a+b,o-a-b,o+a-b]
+   var w=[Vector2(r[0],r[1]),Vector2(r[2],r[1]),Vector2(r[2],r[3]),Vector2(r[0],r[3])]
+   for i in [0,1,2,0,2,3]:
+    V.append(p[i])
+    U.append(w[i])
+    M.append(t*Vector3.FORWARD)
+  if V.size():
+   var arr=[]
+   arr.resize(Mesh.ARRAY_MAX)
+   arr[Mesh.ARRAY_VERTEX]=V
+   arr[Mesh.ARRAY_TEX_UV]=U
+   arr[Mesh.ARRAY_NORMAL]=M
+   var n=MeshInstance3D.new()
+   n.mesh=ArrayMesh.new()
+   n.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+   n.material_override=mat
+   n.visibility_range_end=900.
+   n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+   n.set_meta("loose",true)
+   ctx.world.add_child(n)
+   n.position=mid
+  var list=[]
+  for q in cells[c][1]:
+   var t=Basis(Vector3.UP,q[3])
+   var o=Vector3(q[0]-OFF.x,q[1]-LEVEL,q[2]-OFF.y)
+   for f in cube(Vector3(q[4],q[5],q[6]),Color(q[7])): list.append([o-mid+t*f[0],o-mid+t*f[1],o-mid+t*f[2],f[3]])
+   var x=Transform3D(t,o)
+   var k=chunk_of(o)
+   if not boards.has(k): boards[k]=[]
+   boards[k].append([x,Vector3(q[4],q[5],q[6])])
+   if q[1]-q[5]*.5-LEVEL<soil(o)+.9: L.pads.append([Vector2(o.x,o.z),maxf(q[4],q[6])*.5] if q[4]<1. else [Vector2(o.x,o.z),q[4]*.5,Transform3D(t,Vector3(o.x,0,o.z)).affine_inverse(),Transform3D(t,Vector3(o.x,0,o.z)),Vector2.ZERO,Vector2(q[4]*.5,q[6]*.5)])
+  if list:
+   var n=MeshInstance3D.new()
+   n.mesh=L.faces(list)
+   n.material_override=L.skin
+   n.visibility_range_end=900.
+   n.set_meta("loose",true)
+   ctx.world.add_child(n)
+   n.position=mid
+# Something a town put up itself gets solid in the shape of a box.
+func firm(id,xf,tight=.8):
+ var box=null
+ for row in land().lib[id]: box=row.box if box==null else box.merge(row.box)
+ var x=xf*Transform3D(Basis.IDENTITY,box.get_center())
+ var k=chunk_of(x.origin)
+ if not boards.has(k): boards[k]=[]
+ boards[k].append([x,Vector3(box.size.x*tight,box.size.y,box.size.z*tight)])
+var boards={}            # chunk -> [[where, size]] the wood of every sign
 
 # A fuel stop: a flat roof on posts, two pumps, a small shop.
 func gas():
@@ -2225,6 +2316,7 @@ func build():
  dam()
  set_scene()
  wires()
+ signs()
  bridges()
  towers()
  cabins()
@@ -2246,6 +2338,9 @@ func begin():
  knot.start()
  frost=preload("res://systems/lowfrost.gd").new(ctx)
  frost.start()
+ shops=preload("res://systems/lowshops.gd").new(ctx)
+ shops.start()
+ swim=preload("res://systems/lowswim.gd").new(ctx)
  wild.start()
  thick=[.4,.7,1.,1.35][land().lights.step]
  ctx.earned=0
@@ -2270,11 +2365,19 @@ func night_button():
 
 func hands_full():
  var T=land().trucks
- return bool(T.me or T.carried or land().haul.hold or land().limbs.carry or land().puppet or land().down>0. or wire().helping>0. or Vector2(ctx.origin.x,ctx.origin.z).length()>40.)
+ return bool(T.me or T.carried or land().haul.hold or land().limbs.carry or land().puppet or land().down>0. or wire().helping>0. or Vector2(ctx.origin.x,ctx.origin.z).length()>40. and not (shops!=null and shops.inside()))
 
 func station():
  if hands_full(): return ""
- return super()
+ var s=shops.station() if shops!=null else ""
+ return s if s!="" else super()
+
+func wall_pick():
+ var r=super() if ctx.origin.length()<40. else -1
+ return shops.pick() if r<0 and shops!=null else r
+func hang_guns():
+ super()
+ if shops!=null and shops.wall!=null: shops.hang(shops.wall)
 
 func tick(dt):
  super(dt)
@@ -2290,6 +2393,8 @@ func tick(dt):
  town.tick(dt)
  knot.tick(dt)
  frost.tick(dt)
+ shops.tick(dt)
+ swim.tick(dt)
  ctx.get_viewport().use_occlusion_culling=town.walled or knot.walled or frost.walled
  sun_to_all()
  burn()
@@ -2325,7 +2430,7 @@ func carry(dt):
  if land().looks.open: return true
  return ctx.porch.camera(dt)
 
-func press(k): return town.press(k) or knot.press(k) or frost.press(k) or press_ladder(k)
+func press(k): return swim.press(k) or town.press(k) or knot.press(k) or frost.press(k) or shops.press(k) or press_ladder(k)
 func mind(e,dt): return knot!=null and (knot.mind(e,dt) or frost!=null and frost.mind(e,dt))
 func white(): return frost.white() if frost!=null and frost.lake!=null else 0.
 func snapshot(): return [clock,town.state(),knot.state(),frost.state()]
@@ -2371,6 +2476,8 @@ func hud():
  town.hud()
  knot.hud()
  frost.hud()
+ shops.hud()
+ swim.hud()
  ctx.porch.home_hud()
 
 # A click on the field map puts you there, with the truck if you are at its wheel.

@@ -111,7 +111,7 @@ varying vec3 spot;
 varying vec3 side;
 varying float sunny;
 uniform sampler2D shade_map:filter_linear,repeat_disable,hint_default_white;uniform float hills=0.;
-float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(2400.,2392.)+2816.)/5632.,0.).r;}
+float behind(vec3 p){return hills<.5?1.:textureLod(shade_map,(p.xz+vec2(1552.,2168.)+2816.)/5632.,0.).r;}
 vec3 lin(vec3 c){return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThan(c,vec3(.04045)));}
 void vertex(){side=(MODELVIEW_MATRIX*vec4(NORMAL,0.)).xyz;spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;sunny=behind(spot);
  // Thin things have a front and a back in the very same place. The one that looks
@@ -1966,7 +1966,7 @@ func mesh_in(parent,mesh):
  return n
 
 func lodge_guns():
- if map and map.porch(): map.hang_guns()
+ if map and (map.porch() or map.home): map.hang_guns()
 
 func world_root():
  return ctx.world
@@ -2208,33 +2208,37 @@ func walk(dt):
    next.z=e.p.z+gap.y
  if haul.hold: next=haul.tether(next)
  var real=step.ready() and not trucks.bed
- if step.stand==false and step.catch(dt): return
+ var swims=map.home and map.swim!=null and map.swim.wants()
+ if map.home and map.swim!=null and not swims: map.swim.leave()
+ if not swims and step.stand==false and step.catch(dt): return
  if not trucks.bed and not real: next=slide(next,.36)
  if map.home and not trucks.bed and not real: next=map.no_climb(ctx.origin,next)
- ctx.vertical-=dt*13.
+ if not swims: ctx.vertical-=dt*13.
  next.y=ctx.origin.y+ctx.vertical*dt
  if trucks.bed: next=trucks.bed_step(next,dt)
- if real: next=step.walk(next,dt)
+ if swims: next=map.swim.move(dt)
+ elif real: next=step.walk(next,dt)
  var floor_y=next.y if real else maxf(height(next),map.deck(next))
  # Wading is slow going.
  var deep=map.wet(next)
- if deep>0.: ctx.speed=ctx.speed.limit_length(lerpf(4.6,2.1,clampf(deep,0.,1.)))
- if trucks.bed or real: pass
+ if deep>0. and not swims: ctx.speed=ctx.speed.limit_length(lerpf(4.6,2.1,clampf(deep,0.,1.)))
+ if trucks.bed or real or swims: pass
  elif next.y<=floor_y or (ctx.vertical<0. and next.y-floor_y<.14 and ctx.origin.y<=maxf(height(ctx.origin),map.deck(ctx.origin))+.02):
   next.y=floor_y
   ctx.vertical=0.
  ctx.origin=next
  var before=ctx.limbs.beat(ctx.stride,ctx.lost)
- if ctx.vertical==0.: ctx.stride+=ctx.speed.length()*dt*1.9 if limbs.legs()==2 and not prone else (dt*5.2*minf(1.3,ctx.speed.length()/1.15) if prone else ctx.limbs.advance(dt))
+ if ctx.vertical==0. and not swims: ctx.stride+=ctx.speed.length()*dt*1.9 if limbs.legs()==2 and not prone else (dt*5.2*minf(1.3,ctx.speed.length()/1.15) if prone else ctx.limbs.advance(dt))
  if ctx.limbs.beat(ctx.stride,ctx.lost)!=before: ctx.sound.footstep(low,run)
  var eye=.45 if down>0. else (1.08 if low else 1.68)
  if down<=0. and limbs.legs()<2: eye=ctx.limbs.eye(low)
  if prone and down<=0. and limbs.legs()>0: eye=.4
  eye=lerpf(eye,.86,kit.crouched())
  if wire().helping>0. or limbs.low_work(): eye=minf(eye,.95)
- if real: eye=step.headroom(eye)
+ if real and not swims: eye=step.headroom(eye)
  ctx.height=lerpf(ctx.height,eye,1.-exp(-dt*(4. if down>0. else 11.)))
- var bob=clampf(ctx.speed.length()/5.,0.,1.) if limbs.legs()==2 else 0.
+ if swims: ctx.height=map.swim.height()
+ var bob=clampf(ctx.speed.length()/5.,0.,1.) if limbs.legs()==2 and not swims else 0.
  kick_rate+=(-190.*kick-17.*kick_rate)*dt
  kick+=kick_rate*dt
  shake=maxf(0.,shake-dt*1.8)
@@ -2364,6 +2368,9 @@ func run(dt):
  if step.busy():
   arms.holster()
   step.hands()
+ elif map.home and map.swim!=null and map.swim.on:
+  arms.holster()
+  if body.back<=0.: map.swim.hands()
  elif map.home and map.frost!=null and map.frost.busy():
   arms.holster()
   map.frost.hands()

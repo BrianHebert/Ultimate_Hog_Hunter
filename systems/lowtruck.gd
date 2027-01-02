@@ -1468,7 +1468,7 @@ func in_cab():
  return me!=null and seat!=0
 
 func can_shoot():
- return not land().map.hub and not land().kit.busy() and land().map.climbing<=0. and not land().map.riding and carried==null and land().haul.hold==null and land().limbs.carry==null and ctx.party.wire.helping<=0. and land().puppet==null and not (me and ((seat==1 and gun_up<=0.) or gunner or crossing>0. or climb>0. or feeding>0.)) and not (seat==-1 and chase and gun_up<=0.)
+ return not land().map.hub and not (land().map.home and land().map.swim!=null and land().map.swim.on) and not land().kit.busy() and land().map.climbing<=0. and not land().map.riding and carried==null and land().haul.hold==null and land().limbs.carry==null and ctx.party.wire.helping<=0. and land().puppet==null and not (me and ((seat==1 and gun_up<=0.) or gunner or crossing>0. or climb>0. or feeding>0.)) and not (seat==-1 and chase and gun_up<=0.)
 
 func action():
  if gunner: return ["release"]

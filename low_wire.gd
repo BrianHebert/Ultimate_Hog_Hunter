@@ -211,7 +211,7 @@ func pack():
   i+=1
  var T=L0.trucks
  var extra={}
- for key in ["grab","seat","turn","bend","grip","u","tool","calm","prone","sled"]:
+ for key in ["grab","seat","turn","bend","grip","u","tool","calm","prone","sled","swim"]:
   if s.has(key): extra[key]=s[key]
  if T.me and T.trucks.has(T.me):
   # Places on a moving truck travel in truck space.
@@ -348,7 +348,7 @@ func show_mates(dt):
   if q.left==null: s.deep=minf(s.deep,-.4)
   s.parts={}
   var x=s.extra
-  for key in ["turn","bend","grip","u","calm","peek","prone"]:
+  for key in ["turn","bend","grip","u","calm","peek","prone","swim"]:
    if x.has(key): s[key]=x[key]
   m.truck=null
   if x.has("truck") and x.truck[0]>=0 and x.truck[0]<L().trucks.trucks.size():

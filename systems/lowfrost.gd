@@ -51,8 +51,8 @@ func _init(session):
  key="frost"
  mine="fr_"
 
-func q3(q): return Vector3(q[0]-2400.,center.y+q[1],q[2]-2392.)
-func flat3(q,y): return Vector3(q[0]-2400.,y,q[1]-2392.)
+func q3(q): return Vector3(q[0]-1552.,center.y+q[1],q[2]-2168.)
+func flat3(q,y): return Vector3(q[0]-1552.,y,q[1]-2168.)
 
 func rope(a,b,wide,color,dip=0.):
  var list=[]
@@ -69,6 +69,11 @@ func rope(a,b,wide,color,dip=0.):
  m.visibility_range_end=320.
  ctx.world.add_child(m)
  return m
+
+func firm_put(id,p,yaw=0.):
+ var n=put(id,p,yaw)
+ map().firm(id,n.transform*Transform3D(Basis(Vector3.UP,PI*.25 if id in ["fr_gunfoot","fr_brazier"] else 0.),Vector3.ZERO),.4 if id in ["fr_gunfoot","fr_brazier"] else .8)
+ return n
 
 func things():
  ride=null
@@ -96,12 +101,12 @@ func things():
  ice()
  for q in G.guns:
   var at=q3(q)
-  put("fr_gunfoot",at,q[3]+PI)
+  firm_put("fr_gunfoot",at,q[3]+PI)
   var n=put("fr_gun",at+Vector3.UP*1.32,q[3]+PI)
   guns.append([n,at,wrapf(q[3]+PI,-PI,PI),0.])
  for q in G.beacons:
   var at=q3(q)
-  put("fr_brazier",at)
+  firm_put("fr_brazier",at)
   var n=put("fr_blaze",at)
   var l=OmniLight3D.new()
   l.light_color=Color("ff9040")
@@ -113,8 +118,8 @@ func things():
   ctx.world.add_child(l)
   l.position=at+Vector3.UP*2.
   flames.append([n,l,at])
- put("fr_horn",q3(G.horn),G.horn[3])
- put("fr_chest",q3(G.chest),G.chest[3])
+ firm_put("fr_horn",q3(G.horn),G.horn[3])
+ firm_put("fr_chest",q3(G.chest),G.chest[3])
  for spot in [[flat3(G.top,0.),G.top[2]],[flat3(G.shed,0.),G.shed[2]]]:
   for i in 3:
    var p=spot[0]+Vector3(cos(spot[1]),0,-sin(spot[1]))*(i-1)*1.5
@@ -209,7 +214,7 @@ void fragment(){
  for q in G.thin:
   thin.append(0.)
   stress.append(0.)
-  var at=Vector3(q[0]-2400.,ice_y,q[1]-2392.)
+  var at=Vector3(q[0]-1552.,ice_y,q[1]-2168.)
   var b=StaticBody3D.new()
   var c=CollisionShape3D.new()
   c.shape=CylinderShape3D.new()
@@ -518,8 +523,8 @@ func offer():
  if within(q3(G.horn),1.9): return "horn"
  for id in sleds: if is_instance_valid(sleds[id]) and sleds[id].visible and sleds[id].position.distance_to(ctx.origin)<2.2: return "hop"
  for s in parked: if Vector2(ctx.origin.x-s[0].x,ctx.origin.z-s[0].z).length()<3.1: return "sled"
- if Vector2(ctx.origin.x-G.tow[0][0]+2400.,ctx.origin.z-G.tow[0][1]+2392.).length()<3.: return "tow"
- for q in G.holes: if Vector2(ctx.origin.x-q[0]+2400.,ctx.origin.z-q[1]+2392.).length()<1.9 and absf(ctx.origin.y-ice_y)<1.: return "fish"
+ if Vector2(ctx.origin.x-G.tow[0][0]+1552.,ctx.origin.z-G.tow[0][1]+2168.).length()<3.: return "tow"
+ for q in G.holes: if Vector2(ctx.origin.x-q[0]+1552.,ctx.origin.z-q[1]+2168.).length()<1.9 and absf(ctx.origin.y-ice_y)<1.: return "fish"
  if within(q3(G.chest),1.8): return "chest"
  return "talk" if near and facing() else ""
 
@@ -592,11 +597,11 @@ func cast():
  var n=0
  var best=INF
  for i in G.holes.size():
-  var d=Vector2(ctx.origin.x-G.holes[i][0]+2400.,ctx.origin.z-G.holes[i][1]+2392.).length()
+  var d=Vector2(ctx.origin.x-G.holes[i][0]+1552.,ctx.origin.z-G.holes[i][1]+2168.).length()
   if d<best:
    best=d
    n=i
- var at=Vector3(G.holes[n][0]-2400.,ice_y,G.holes[n][1]-2392.)
+ var at=Vector3(G.holes[n][0]-1552.,ice_y,G.holes[n][1]-2168.)
  var way=(at-ctx.origin)*Vector3(1,0,1)
  if way.length()<.5: way=Vector3(-sin(ctx.yaw),0,-cos(ctx.yaw))
  way=way.normalized()
@@ -1069,7 +1074,7 @@ func asked(what,a=[]):
    var r=randf()
    if r<.07:
     var q=G.holes[a[0]]
-    var e=land().add(["forager",q[0]-2400.+1.6,q[1]-2392.+1.])
+    var e=land().add(["forager",q[0]-1552.+1.6,q[1]-2168.+1.])
     if e: land().startle(25.,e.p)
     wire().tell("THAT'S NOT A FISH",2.5)
    elif r<.22: wire().tell(["A BOOT","ANOTHER BOOT. THE LEFT ONE","SOMEBODY'S HAT"][randi()%3],2.)

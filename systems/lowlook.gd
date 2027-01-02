@@ -213,7 +213,7 @@ func at_mirror(dt):
  var M=ctx.lowland.map.mirror
  mix=move_toward(mix,1.,dt*2.4)
  var u=smoothstep(0.,1.,mix)
- var spot=Transform3D(Basis(Vector3.UP,-PI*.5),M.CENTER+Vector3(-M.DEEP,.02,0))
+ var spot=M.at*Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(-M.DEEP,.02,0))
  ctx.cam.global_transform=came[0].interpolate_with(spot,u)
  ctx.cam.fov=lerpf(came[1],70.,u)
  M.pose(orbit,pose_time)

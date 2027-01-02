@@ -7,6 +7,9 @@ const CENTER=Vector3(8.62,1.75,3.55)      # middle of the glass, facing into the
 const SIZE=Vector2(1.5,2.1)
 const TWIN=1<<15
 const DEEP=1.55                            # how far from the glass you stand to dress
+var at=Transform3D(Basis.IDENTITY,CENTER)   # where the glass is: it goes along to the shops
+var feet=-1.25
+var frame
 var view
 var lens
 var glass
@@ -18,7 +21,9 @@ var ragged=false
 func land(): return ctx.lowland
 
 func build():
- var frame=land().lights.fixed_part(land().piece("mirror",ctx.world))
+ at=Transform3D(Basis.IDENTITY,CENTER)
+ feet=land().map.FLOOR-CENTER.y
+ frame=land().lights.fixed_part(land().piece("mirror",ctx.world))
  frame.position=CENTER-Vector3(0,1.25,0)+Vector3(.03,0,0)
  frame.rotation.y=-PI*.5
  view=SubViewport.new()
@@ -61,6 +66,13 @@ void fragment(){
  twin=null
  skin_key=""
 
+func move(to,low):
+ at=to
+ feet=low
+ frame.transform=at*Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(.03,-1.25,0))
+ glass.transform=at*Transform3D(Basis(Vector3.UP,-PI*.5),Vector3.ZERO)
+func home(): move(Transform3D(Basis.IDENTITY,CENTER),land().map.FLOOR-CENTER.y)
+
 func stop():
  ctx.cam.cull_mask|=TWIN
  twin=null
@@ -85,33 +97,35 @@ func layer():
 func tick(dt,editing):
  if view==null: return
  var eye=ctx.cam.global_position
- var far=CENTER.x-eye.x
- var on=editing or (far>.1 and far<9. and absf(eye.z-CENTER.z)<8. and not ctx.cam.is_position_behind(CENTER) and ctx.porch.sheet=="")
+ var l=at.affine_inverse()*eye
+ var far=-l.x
+ var on=editing or (far>.1 and far<9. and absf(l.z)<8. and not ctx.cam.is_position_behind(at.origin) and ctx.porch.sheet=="")
  view.render_target_update_mode=SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
  var mat=glass.material_override
  mat.set_shader_parameter("live",move_toward(mat.get_shader_parameter("live") if mat.get_shader_parameter("live")!=null else 0.,float(on),dt*5.))
  if not on: return
  if lens.environment==null or Engine.get_process_frames()%60==0: lens.environment=still(ctx.env)
  dress()
- lens.rotation=Vector3(0,PI*.5,0)
+ var turn=Basis(Vector3.UP,PI*.5)
  if not editing:
   var s=land().body.state()
   land().body.pose(twin,s,dt)
   if twin.has("gun") and is_instance_valid(twin.gun.root): twin.gun.root.hide()
   layer()
   ragged=true
-  lens.global_position=Vector3(CENTER.x+far,eye.y,eye.z)
-  lens.set_frustum(SIZE.y,Vector2(eye.z-CENTER.z,CENTER.y-eye.y),far+.03,60.)
+  lens.global_transform=at*Transform3D(turn,Vector3(far,l.y,l.z))
+  lens.set_frustum(SIZE.y,Vector2(l.z,-l.y),far+.03,60.)
   return
  # Dressing: full length, or in close on the head.
  close=move_toward(close,float(ctx.preview_zoom),dt*3.)
  var u=smoothstep(0.,1.,close)
  var tall=lerpf(2.5,.98,u)
  var away=2.2
- lens.global_position=Vector3(CENTER.x+away,lerpf(1.62,2.28,u),CENTER.z)
+ var up=lerpf(1.62,2.28,u)-CENTER.y+feet+1.25
+ lens.global_transform=at*Transform3D(turn,Vector3(away,up,0))
  var near=away+.03
- var middle=lerpf(1.36,2.24,u)
- lens.set_frustum(tall*near/(away+DEEP),Vector2(0,(middle-lens.global_position.y)*near/(away+DEEP)),near,60.)
+ var middle=lerpf(1.36,2.24,u)-CENTER.y+feet+1.25
+ lens.set_frustum(tall*near/(away+DEEP),Vector2(0,(middle-up)*near/(away+DEEP)),near,60.)
 
 # The copy, back in its resting joints and standing in front of the glass.
 func pose(spin,t):
@@ -124,7 +138,7 @@ func pose(spin,t):
   land().looks.dress(twin)
   layer()
   if twin.has("gun") and is_instance_valid(twin.gun.root): twin.gun.root.hide()
- twin.root.global_transform=Transform3D(Basis(Vector3.UP,-PI*.5+spin),Vector3(CENTER.x-DEEP,land().map.FLOOR,CENTER.z))
+ twin.root.global_transform=at*Transform3D(Basis(Vector3.UP,-PI*.5+spin),Vector3(-DEEP,feet,0))
  P.body.node.position=P.body.rest+Vector3(0,.006*sin(t*1.9),0)
  for s in ["l","r"]:
   var side=1. if s=="l" else -1.

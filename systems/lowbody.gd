@@ -16,6 +16,7 @@ var rise=0.
 var names={}
 var e_gap=0.
 
+const Swim=preload("res://systems/lowswim.gd")
 func land():
  return ctx.lowland
 
@@ -71,6 +72,7 @@ func state():
  if doing=="" and land().step.busy():
   out.grab=land().step.palms()
   out.air=true
+ elif doing=="" and land().map.home and land().map.swim!=null and land().map.swim.on: land().map.swim.pose(out)
  elif doing=="" and land().map.home and land().map.knot!=null and land().map.knot.hang():
   out.grab=land().map.knot.rig()
   out.air=true
@@ -225,6 +227,7 @@ func pose(e,s,dt):
  var legs=ctx.limbs.legs(s.lost)
  var torso
  if sitting: torso=sit(e,s)
+ elif s.has("swim"): torso=Swim.body(self,e,s)
  elif legs==0: torso=crawl(e,s,dt)
  elif s.has("prone"): torso=lie(e,s,dt)
  else: torso=stand(e,s,dt,cut)
