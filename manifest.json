@@ -1,7 +1,7 @@
 {
-"build": 64,
-"at": "fb5403a71d6f47d1a9ffd776a9bc25a92eec9098",
-"note": "Steering grips, trucks drive straight after crashes, new crash damage",
+"build": 65,
+"at": "a7093d58686e9867399fe16de195b39e82ca4e06",
+"note": "Trucks are heavy: slower to speed up, steep hills stop them",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -84,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"913f5d1da2feaf4deeccc9e55cbb350a20f12b3f507e87be85dbb77fdd3cb9bc",
+"979b894f2d91bf199766571d58024f020d1a44a417da5f48e1fa1cdf554a14f5",
 3
 ],
 "craft.gd": [
@@ -380,8 +380,8 @@
 22008
 ],
 "systems/lowtruck.gd": [
-"bd9ca0a8308a56ff5641453ddc43c44d57b5ed533929e0b32a411220185f17ba",
-88378
+"61379603c39af26916c9b93b8966f02b2c9fb65a6bc6510f174d2d7993255dcd",
+88564
 ],
 "systems/lowwild.gd": [
 "9376c3306caf9092f5b73601d588ad39e7c2b958954f7b39cc5f8e70e098ef3d",
@@ -444,8 +444,8 @@
 10247
 ],
 "systems/truck_physics.gd": [
-"60471c337b81f740784b14c0a00025231ceaee45b343c4f578dcd668e3c4833c",
-12811
+"f2d095529aed814489adf090e859fdf12952ecba83fe25008f0acf1122cc268b",
+13097
 ],
 "systems/turrets.gd": [
 "923a3bdfac737f03b0a243a4100e799720994d4d6cedb633cf210b1719538611",
