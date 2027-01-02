@@ -15,7 +15,8 @@ var ropes=[]             # [node, pivot, way out, deck height, how far it swings
 var lines=[]
 var flies
 var flies2
-var eye_mat
+const GLOWS=["4fe8c8","6fc8f8","b08cf8"]
+var crops={}             # part and sort -> the mushrooms that grow there
 var fell=0.
 var hunt=[0,0,100,0,0]   # on, wave, how well the town holds, titans left, seconds to the next wave
 var pack=[]              # the animals of this hunt, host only
@@ -276,38 +277,146 @@ func always(dt):
    call_lift()
  else: lift_wait=minf(0.,lift_wait+dt) if lift_wait<0. else 0.
 
+# Mushrooms, mold and roots for one part of a titan, grown out of its own hide.
+func crop(part,name,sort):
+ var id=name+str(sort)
+ if crops.has(id): return crops[id]
+ var r=RandomNumberGenerator.new()
+ r.seed=hash(id)
+ var list=[]
+ var spots=[]
+ var sum=0.
+ var B=part.box
+ for i in range(0,part.tris.size()-2,3):
+  var a=part.tris[i]
+  var b=part.tris[i+1]
+  var c=part.tris[i+2]
+  var n=(c-a).cross(b-a)
+  var size=n.length()*.5
+  if size<.004: continue
+  n=n.normalized()
+  var mid=(a+b+c)/3.
+  # Some hides are wound the other way round.
+  if n.dot(mid-B.get_center())<0.: n=-n
+  if n.y<-.25: continue
+  var w=size*(1.+2.2*maxf(0.,n.y))
+  sum+=w
+  spots.append([sum,a,b,c,n])
+ if spots.is_empty(): return null
+ var many={"body":46,"head":15}.get(name,7)
+ var glow=Color(GLOWS[sort],.01)
+ for k in many*2:
+  var want=r.randf()*sum
+  var q=spots[spots.size()-1]
+  for o in spots:
+   if o[0]>=want:
+    q=o
+    break
+  var u=r.randf()
+  var v=r.randf()
+  if u+v>1.:
+   u=1.-u
+   v=1.-v
+  var at=q[1]+(q[2]-q[1])*u+(q[3]-q[1])*v
+  var n=q[4]
+  var side=n.cross(Vector3.UP if absf(n.y)<.9 else Vector3.RIGHT).normalized()
+  var other=n.cross(side)
+  if k>=many:
+   # A patch of mold, flat on the skin.
+   var wide=r.randf_range(.05,.16)
+   var m=6
+   for i in m:
+    var p=at+n*.012+(side*cos(i*TAU/m)+other*sin(i*TAU/m))*wide*r.randf_range(.7,1.)
+    var t=at+n*.012+(side*cos((i+1)*TAU/m)+other*sin((i+1)*TAU/m))*wide*.9
+    var tone=Color(glow.darkened(.35),.01)
+    list.append([at+n*.016,p,t,tone])
+    list.append([at+n*.016,t,p,tone])
+   continue
+  # Small ones in crowds, now and then a big one on the back.
+  var big=r.randf()<.24
+  var tall=r.randf_range(.26,.46) if big else r.randf_range(.10,.22)
+  if name.begins_with("leg") or name.begins_with("shin"): tall*=.6
+  for o in (1 if big else 3):
+   var foot=at+(side*r.randf_range(-.13,.13)+other*r.randf_range(-.13,.13) if o else Vector3.ZERO)-n*.03
+   var h=tall*(1. if o==0 else r.randf_range(.5,.8))
+   var up=(n+Vector3.UP*.55+side*r.randf_range(-.25,.25)).normalized()
+   var s_=up.cross(Vector3.FORWARD if absf(up.z)<.8 else Vector3.RIGHT).normalized()
+   var t_=up.cross(s_)
+   var top=foot+up*h
+   var cap=h*r.randf_range(.55,.75)
+   var m=8 if big else 6
+   for i in m:
+    var d0=s_*cos(i*TAU/m)+t_*sin(i*TAU/m)
+    var d1=s_*cos((i+1)*TAU/m)+t_*sin((i+1)*TAU/m)
+    var c0=Color("cfd8c4",.97).darkened(.06*(i%2))
+    for f in [[foot+d0*cap*.26,foot+d1*cap*.26,top+d1*cap*.18,c0],[foot+d0*cap*.26,top+d1*cap*.18,top+d0*cap*.18,c0]]:
+     list.append(f)
+     list.append([f[0],f[2],f[1],f[3]])
+    var rim0=top+d0*cap-up*cap*.12
+    var rim1=top+d1*cap-up*cap*.12
+    var dome0=top+d0*cap*.62+up*cap*.36
+    var dome1=top+d1*cap*.62+up*cap*.36
+    var tone=Color(glow.lightened(.05*(i%2)),.01)
+    var under=Color(glow.darkened(.45),.01)
+    for f in [[rim0,rim1,dome1,tone],[rim0,dome1,dome0,tone],[dome0,dome1,top+up*cap*.55,tone],[rim0,rim1,top,under]]:
+     list.append(f)
+     list.append([f[0],f[2],f[1],f[3]])
+ crops[id]=land().faces(list)
+ return crops[id]
+
+func overgrow(e):
+ var sort=int(absf(e.home[1]*7.+e.home[2]*3.))%3
+ e.grown=sort
+ for name in e.parts:
+  var part=e.parts[name]
+  if part.lost or not (name in ["body","head"] or name.begins_with("leg") or name.begins_with("shin")): continue
+  var mesh=crop(part,name,sort)
+  if mesh==null: continue
+  var n=MeshInstance3D.new()
+  n.mesh=mesh
+  n.material_override=land().skin
+  n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  part.mesh.add_child(n)
+ # Cloudy eyes of the same color.
+ var H=e.parts.head
+ if H.lost: return
+ var list=[]
+ var B=H.box
+ for d in [-1.,1.]:
+  var at=Vector3(B.get_center().x+d*B.size.x*.30,B.end.y-B.size.y*.33,B.get_center().z-B.size.z*.05)
+  for i in 6:
+   var a=Vector3(0,cos(i*TAU/6.),sin(i*TAU/6.))*.11
+   var b=Vector3(0,cos((i+1)*TAU/6.),sin((i+1)*TAU/6.))*.11
+   for x in [-.09,.09]:
+    list.append([at+a,at+b,at+Vector3(x,0,0),Color(Color(GLOWS[sort]).lightened(.5),.01)])
+    list.append([at+b,at+a,at+Vector3(x,0,0),Color(Color(GLOWS[sort]).lightened(.5),.01)])
+ var n=MeshInstance3D.new()
+ n.mesh=land().faces(list)
+ n.material_override=land().skin
+ H.mesh.add_child(n)
+
 func prowlers(): return land().actors.filter(func(e): return e.kind=="titan" and not e.dead and e.p.distance_to(center)<150.)
 
 func moves(_dt):
  for e in land().actors:
-  if e.dead and e.has("eyes"):
-   for n in e.eyes: if is_instance_valid(n): n.queue_free()
-   e.erase("eyes")
+  if e.dead and e.has("grown"):
+   e.erase("grown")
    if e.has("flare"): land().flare(e,0.)
- # Red eyes in the dark, or nobody would see them coming.
+ # They slept too long under the mushrooms. Now the mushrooms walk around.
  if hunt[0]:
   for e in prowlers():
-   if e.mode!="windup": land().flare(e,13.)
-   if is_instance_valid(e.flare): e.flare.omni_range=10.
-   if not e.has("eyes") and not e.parts.head.lost:
-    e.eyes=[]
-    if eye_mat==null:
-     eye_mat=StandardMaterial3D.new()
-     eye_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-     eye_mat.albedo_color=Color(6.,.5,.12)
-    var B=e.parts.head.box
-    for d in [-1.,1.]:
-     var n=MeshInstance3D.new()
-     n.mesh=SphereMesh.new()
-     n.mesh.radius=.13
-     n.mesh.height=.26
-     n.mesh.radial_segments=8
-     n.mesh.rings=4
-     n.material_override=eye_mat
-     n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-     e.parts.head.node.add_child(n)
-     e.eyes.append(n)
-     n.position=Vector3(B.get_center().x+d*B.size.x*.30,B.end.y-B.size.y*.33,B.get_center().z-B.size.z*.05)
+   if not e.has("grown"): overgrow(e)
+   if not e.has("flare"): land().flare(e,0.)
+   if not is_instance_valid(e.flare): continue
+   var angry=e.mode in ["windup","rush"]
+   e.flare.omni_range=11.
+   e.flare.light_color=Color("ff1905") if angry else Color(GLOWS[e.grown])
+   if e.mode!="windup": e.flare.light_energy=9.+1.5*sin(ctx.elapsed*2.3+e.p.x)
+   e.spore=e.get("spore",0.)-_dt
+   if e.spore<=0. and e.p.distance_to(ctx.origin)<70.:
+    e.spore=randf_range(.12,.3)
+    var at=e.parts.body.mesh.global_transform*e.parts.body.box.get_center()
+    land().trucks.puff(at+Vector3(randf_range(-.8,.8),randf_range(.5,1.3),randf_range(-1.,1.)),Vector3(randf_range(-.3,.3),randf_range(.2,.7),randf_range(-.3,.3)),Color(GLOWS[e.grown]),.035,.02,1.8,.9,true)
  for r in ropes:
   if ride!=null and ride.kind=="swing" and ride.rope==r: continue
   r[4]*=exp(-_dt*.35)
