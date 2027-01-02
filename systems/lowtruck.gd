@@ -147,7 +147,7 @@ func create(at,heading,armored,kind="wagon",hue="b23b34"):
  var k=Cars.shape(kind)
  var e=land().assemble(kind,ctx.world)
  if kind!="wagon": dye(e,kind,hue)
- var t={"root":e.root,"parts":e.parts,"armored":armored,"heading":heading,"speed":0.,"slip":0.,"spin":0.,"steer":0.,"yaw_rate":0.,"drift":0.,"wear":0.,"drag":0.,"front":0.,"doors":{},"hinge":{-1:0.,1:0.},"gate":false,"gate_turn":0.,"wrecked":false,"fix":0.,"air":null,"over":false,"rest":0.,"sink":0.,"lean":Vector2.ZERO,"lean_rate":Vector2.ZERO,"cool":0.,"wheels":[],"hubs":[],"loose":{},"bites":[0,0,0,0],"guns":{},"touched":{},"smoke":0.,"dust":0.,"last":Vector3.ZERO,"lights":true,"beams":[],"swing":{-1:0.,1:0.},"holes":0,"popped":false,"core":Physics.new(),"k":k,"hue":hue,"foe":false,"mud":0.,"mud_shown":-1.,"painted":[],"asleep":false,"awake":1.5,"handoff":0.,"rolling":false,"grip":0.}
+ var t={"root":e.root,"parts":e.parts,"armored":armored,"heading":heading,"speed":0.,"slip":0.,"spin":0.,"steer":0.,"yaw_rate":0.,"drift":0.,"wear":0.,"bent":[0.,0.,0.,0.],"hang":{},"cracks":{},"drag":0.,"front":0.,"doors":{},"hinge":{-1:0.,1:0.},"gate":false,"gate_turn":0.,"wrecked":false,"fix":0.,"air":null,"over":false,"rest":0.,"sink":0.,"lean":Vector2.ZERO,"lean_rate":Vector2.ZERO,"cool":0.,"wheels":[],"hubs":[],"loose":{},"bites":[0,0,0,0],"guns":{},"touched":{},"smoke":0.,"dust":0.,"last":Vector3.ZERO,"lights":true,"beams":[],"swing":{-1:0.,1:0.},"holes":0,"popped":false,"core":Physics.new(),"k":k,"hue":hue,"foe":false,"mud":0.,"mud_shown":-1.,"painted":[],"asleep":false,"awake":1.5,"handoff":0.,"rolling":false,"grip":0.}
  # The tires in the shared layout: nose down -x, left side +z.
  t.core.patches=k.axles.map(func(a): return Vector3(a.z,0,-a.x*.929))
  t.core.center=Vector3(k.mass.z,k.mass.y,0)
@@ -318,6 +318,7 @@ func drive(t,dt,throttle,turn,brake):
  var v=ahead(h)*t.speed+Vector3(-cos(h),0,sin(h))*t.slip
  var pull=Vector3.ZERO
  core.hills=land().map.home
+ core.tidy=not t.foe
  if core.hills: core.surface=footing(t)
  for step in steps:
   var prior=v
@@ -339,13 +340,16 @@ func drive(t,dt,throttle,turn,brake):
   if core.hills:
    v=on_slope(t,pos,(next[1]+PI*.5)-before,v,(v_tires-prior)/sub,sub)
    if t.air: return
+   face(t,h)
    # In gear or on the brake it stays where you left it, as long as the tires hold.
    if core.supported>=2 and (throttle==0. or brake) and v.length()<.5 and core.grade.length()<1.1*core.surface: v=Vector3.ZERO
  t.speed=v.dot(ahead(h))
  t.slip=v.dot(Vector3(-cos(h),0,sin(h)))
  if me==t and seat: ctx.yaw+=h-was
  t.heading=h
- if not core.hills and not ride_springs(t,pos,(h-was)/steps,v,pull/maxf(dt,.001),sub,steps): return
+ if not core.hills:
+  if not ride_springs(t,pos,(h-was)/steps,v,pull/maxf(dt,.001),sub,steps): return
+  face(t,h)
  # Body rolls on its springs over the wheels.
  t.lean_rate+=(-92.*t.lean-9.*t.lean_rate)*dt
  t.lean_rate+=Vector2((throttle*float(absf(t.speed)<11.)-1.6*float(brake)*signf(t.speed)*minf(1.,absf(t.speed)*.3))*.45,-t.yaw_rate*t.speed*.05)*dt*6.
@@ -355,6 +359,7 @@ func drive(t,dt,throttle,turn,brake):
   var w=t.wheels[i]
   w.position.y=move_toward(w.position.y,t.k.axles[i].y+core.stroke(shared(t.root.transform),i,land().height),dt*3.5)
   w.rotation.y=-t.steer*.38 if i<2 else 0.
+  w.rotation.z=t.bent[i]
   w.get_child(0).rotation.x+=(t.speed+core.spinning*9.*signf(throttle))*dt/t.k.radius*(1. if i%2==0 else -1.)
  if t.parts.steer.node: t.parts.steer.node.rotation=Vector3(-.42,0,0)*0.+Vector3(0,sin(-.42),cos(-.42))*(-t.steer*1.2)
  if me==t and seat==1:
@@ -397,6 +402,13 @@ func ride_springs(t,pos,twist,v,accel,sub,steps):
    return false
  t.root.transform=unshared(at)
  return true
+
+# A blow can twist the body a little every time. It always points where it drives.
+func face(t,h):
+ var f=-t.root.basis.z
+ if absf(f.y)>.93: return
+ var off=angle_difference(atan2(-f.x,-f.z),h)
+ if absf(off)>.0005: t.root.basis=(Basis(Vector3.UP,off)*t.root.basis).orthonormalized()
 
 # What the tires stand on.
 func footing(t):
@@ -537,7 +549,7 @@ func bump_into(t,pos,h,v):
    var w=pos+arm+Vector3.UP*.95
    clang(w,clampf(.85-closing*.03,.45,.85),0.)
    land().shake=maxf(land().shake,minf(1.,closing*.09) if me==t else 0.)
-   hit(t,at,ln,.052*closing+.0012*closing*closing)
+   hit(t,at,ln,.052*closing+.0012*closing*closing,1.1 if other else clampf(o[1],.12,1.2))
    sparks(w,n)
    if closing>8.:
     for i in 4:
@@ -590,7 +602,7 @@ func trample(t):
   var way=ahead(t.heading)*signf(t.speed)
   var at=Vector3(clampf(q.x,.16-t.k.wide,t.k.wide-.16),.95,t.k.nose+.12+t.front if front else t.k.tail-.17)
   var worth=absf(t.speed)*{"titan":.06,"pack":.022,"forager":.014}.get(e.kind,.012)
-  hit(t,at,Vector3.BACK if front else Vector3.FORWARD,worth)
+  hit(t,at,Vector3.BACK if front else Vector3.FORWARD,worth,.55 if big else .35)
   t.lean_rate+=Vector2(signf(t.speed),0.)*worth*2.6
   clang(e.p+Vector3.UP*.8,.67,-2.)
   land().spray(e.p+Vector3.UP*.7,way*3.+Vector3.UP,14)
@@ -667,7 +679,7 @@ func shot_at(t,name,at,n,way,power):
   t.parts[h.name].mesh.add_child(land().off(m))
   m.global_transform=Transform3D(land().aim(h.n).scaled(Vector3.ONE*(.03+s.power*.00022)),h.at+h.n*.006)
  graze=.1 if land().map.moving and t.k.kind=="wagon" else 1.
- hit(t,local(t,h.at),t.root.global_basis.inverse()*dir,clampf(s.power/(1150. if t.armored else 700.),.03,.235))
+ hit(t,local(t,h.at),t.root.global_basis.inverse()*dir,clampf(s.power/(1150. if t.armored else 700.),.03,.235),.05)
  graze=1.
 
 var hole
@@ -686,18 +698,23 @@ func hole_mesh():
  return hole
 
 # Impact in truck space. normal points the way the metal is pushed.
-func hit(t,point,normal,energy):
- if ctx.party.wire.mirror(t,"hit",[point,normal,energy]): return
+# blunt: how wide the thing is that hit it. A bullet, a tree, a wall.
+func hit(t,point,normal,energy,blunt=1.):
+ if ctx.party.wire.mirror(t,"hit",[point,normal,energy,blunt]): return
  if energy<.03 or t.wrecked: return
  var power=clampf(energy,.045,.85)
  if t.armored and point.z< -2.3: power*=.45
  t.wear+=power*graze
  t.drag=minf(.34,t.drag+power*.155*graze)
  if point.z<t.k.nose+.55: t.front=minf(.52,t.front+power*.43)
- dent(t,point,normal,power,.92+power*1.48)
+ dent(t,point,normal,power,blunt)
+ if blunt>=.1: knock(t,point,normal,power)
  if power>.71 and point.z<0. or t.front>.39: shatter(t,"windshield")
  for name in PANES:
-  if alive(t.parts[name]) and power>.3 and t.parts[name].pivot.distance_to(point)<1.1+power: shatter(t,name)
+  if not alive(t.parts[name]): continue
+  var gap=t.parts[name].pivot.distance_to(point)
+  if power>.3 and gap<1.1+power: shatter(t,name)
+  elif (power>.13 and gap<1.5+power) or blunt<.1 and gap<.9: crack(t,name,point)
  for side in [-1,1]:
   if not t.doors[side]: continue
   var edge=Vector3(side*(t.k.wide-.09)+clampf(point.x-side*(t.k.wide-.09),-.05,.05),clampf(point.y,t.k.sill+.1,t.k.belt-.1),clampf(point.z,t.k.door[0],t.k.door[1]))
@@ -708,37 +725,144 @@ func hit(t,point,normal,energy):
   t.popped=true
  if t.wear>=t.k.limit: destroy(t)
 
-func dent(t,point,normal,power,radius):
- var turn=Vector3(absf(normal.z),1.,absf(normal.x))
+# The metal gives way in front of what hit it and piles up behind: the closer to the
+# blow, the further it moves. What can't go back goes up or out. All of it depends only
+# on where a point lies, so panels that share an edge keep sharing it.
+func dent(t,point,normal,power,blunt):
+ var small=blunt<.1
+ var n=normal.normalized()
+ var crush=power*(.34 if small else 1.02)
+ var zone=.34 if small else .55+power*1.55
+ var wide=.06 if small else blunt
+ var soft=.24 if small else .38+power*.62
  var deep_to=t.k.scuttle
  var top=t.k.roof
+ var reach=zone+wide+soft
  for name in t.parts:
   var p=t.parts[name]
   if p.lost or not is_instance_valid(p.mesh) or name in PANES or name in ["inside","steer","seat_l","seat_r"]: continue
   var box=p.box
   box.position+=p.frame
-  if not box.grow(radius).has_point(point): continue
+  if not box.grow(reach).has_point(point): continue
   var now=p.tris
   var rest=p.rest_tris
   var most=0.
   var stiff=.45 if name in ARMOR or name=="frame" else 1.
   for i in now.size():
-   var v=rest[i]+p.frame
-   var gap=v-point
-   var d=gap.length_squared()
-   if d>=radius*radius: continue
-   var fall=1.-smoothstep(.08,radius,sqrt(d))
-   if fall<=0.: continue
-   # Buckles depend only on where the metal is, so shared edges stay closed.
-   var fold=Vector3(.1*sin(13.*v.z+5.*v.y),.17*sin(v.z*11.+v.x*4.7)+.09*sin(v.x*12.-v.z*4.)-.03,.1*cos(12.*v.x+3.*v.y))*turn
-   var limit=.94 if v.z<deep_to else (.36 if v.z>0. else .24)
-   if normal.y< -.45 and v.y>top-.65: limit=lerpf(limit,.68,smoothstep(top-.65,top,v.y))
-   now[i]=rest[i]+(now[i]-rest[i]+(normal+fold*1.5)*power*fall*stiff).limit_length(limit)
-   most=maxf(most,fall)
+   var r=rest[i]+p.frame
+   var q=r-point
+   var back=q.dot(n)
+   if back>zone: continue
+   var aside=(q-n*back)*Vector3(1.,.62,1.)
+   var gap=aside.length()
+   if gap>=wide+soft: continue
+   var near=1.-smoothstep(wide,wide+soft,gap)
+   var u=clampf(back/zone,0.,1.)
+   var give=near*pow(1.-u,1.6)
+   var move=n*crush*give
+   if not small:
+    # Buckling: the bonnet folds up like a tent, the wings swell out to the sides.
+    var wave=sin(PI*minf(1.,u*1.25+.10))*near*crush
+    wave*=.62+.38*sin(r.z*8.3+r.x*2.1)
+    move.y+=wave*.46*smoothstep(t.k.belt-.5,t.k.belt-.1,r.y)*(1.-absf(n.y))
+    move.x+=signf(r.x)*wave*.30*smoothstep(t.k.wide-.45,t.k.wide-.1,absf(r.x))*absf(n.z)
+    # No two corners alike.
+    move+=Vector3(sin(r.y*9.+r.z*5.),sin(r.x*7.+r.z*6.),sin(r.x*6.+r.y*8.))*crush*give*.075
+   var limit=.94 if r.z<deep_to else (.40 if r.z>0. else .24)
+   if n.y< -.45 and r.y>top-.65: limit=lerpf(limit,.44,smoothstep(top-.65,top,r.y))
+   now[i]=rest[i]+(now[i]-rest[i]+move*stiff).limit_length(limit)
+   most=maxf(most,maxf(give,near*.4))
   if most<.01: continue
   p.tris=now
   p.strain+=most*power*stiff
   t.touched[name]=true
+
+# Crooked wheels, and trim that hangs on by its last bolt before it goes.
+func knock(t,point,normal,power):
+ for i in 4:
+  var a=t.k.axles[i]
+  var d=Vector2(a.x-point.x,a.z-point.z).length()
+  if d>1.5 or power<.12: continue
+  var side=-1. if i%2==0 else 1.
+  t.bent[i]=clampf(t.bent[i]+side*(1.-d/1.6)*power*.42*(1. if absf(normal.x)<.6 else -1.),-.24,.24)
+ for name in LOOSE:
+  var p=t.parts.get(name)
+  if p==null or p.lost or not is_instance_valid(p.node) or t.hang.has(name): continue
+  if p.strain<LOOSE[name]*.5: continue
+  var s=signf(point.x) if absf(point.x)>.15 else (1. if int(p.strain*100.)%2 else -1.)
+  match name:
+   "bumper","rbumper","ram": t.hang[name]=Vector3(0,0,-s*.13)
+   "mirror_l","mirror_r": t.hang[name]=Vector3(.5,0,.35*(1. if name.ends_with("r") else -1.))
+   "lamp_l","lamp_r","tail_l","tail_r": t.hang[name]=Vector3(.28,0,.15*s)
+
+# Loose things rattle.
+func rattle(t):
+ var shake=minf(1.,absf(t.speed)*.09)
+ for name in t.hang:
+  var p=t.parts[name]
+  if p.lost or not is_instance_valid(p.node): continue
+  var k=ctx.elapsed*21.+p.pivot.x*7.
+  p.node.rotation=t.hang[name]*(1.+.35*shake*sin(k))+Vector3(.03*sin(k*1.3),0,.02*sin(k*.9))*shake
+  p.node.position=p.pivot+Vector3.DOWN*(.05 if name in ["bumper","rbumper","ram"] else .02)
+
+# A star in the glass. The second one in the same pane takes it out.
+func crack(t,name,point):
+ var p=t.parts[name]
+ if t.cracks.has(name):
+  if t.cracks[name]>=(3 if name in ["windshield","rearglass"] else 2):
+   shatter(t,name)
+   return
+  t.cracks[name]+=1
+ else: t.cracks[name]=1
+ var big=0
+ var size=0.
+ for i in range(0,p.tris.size(),3):
+  var a=(p.tris[i+1]-p.tris[i]).cross(p.tris[i+2]-p.tris[i]).length()
+  if a>size:
+   size=a
+   big=i
+ var o=p.tris[big]
+ var n=(p.tris[big+1]-o).cross(p.tris[big+2]-o).normalized()
+ var box=p.box
+ var at=(point-p.pivot).clamp(box.position+box.size*.15,box.end-box.size*.15)
+ at-=n*(at-o).dot(n)
+ var u=n.cross(Vector3.UP if absf(n.y)<.8 else Vector3.RIGHT).normalized()
+ var w=n.cross(u)
+ var list=[]
+ var seed_=t.cracks[name]*2.7+at.x*9.
+ var tint=Color("e9f4f6",.97)
+ var rim=[]
+ for i in 9:
+  var ang=i*TAU/9.+.45*sin(seed_+i*2.1)
+  var from=at
+  var far=.16+.22*absf(sin(seed_*1.7+i*3.3))
+  for j in 3:
+   ang+=.28*sin(seed_*3.+i+j*4.)
+   var to=from+(u*cos(ang)+w*sin(ang))*far
+   if not box.grow(-.02).has_point(to-n*(to-o).dot(n)): break
+   var side=n.cross(to-from).normalized()*(.0065-.0018*j)
+   for e in [n*.012,-n*.012]:
+    list.append([from-side+e,from+side+e,to+side*.6+e,tint])
+    list.append([from-side+e,to+side*.6+e,to-side*.6+e,tint])
+    list.append([from+side+e,from-side+e,to+side*.6+e,tint])
+    list.append([to+side*.6+e,from-side+e,to-side*.6+e,tint])
+   if j==0: rim.append(from.lerp(to,.55))
+   from=to
+ for i in rim.size():
+  var a=rim[i]
+  var b=rim[(i+1)%rim.size()]
+  if a.distance_to(b)>.3: continue
+  var side=n.cross(b-a).normalized()*.004
+  for e in [n*.012,-n*.012]:
+   list.append([a-side+e,a+side+e,b+side+e,tint])
+   list.append([a+side+e,a-side+e,b+side+e,tint])
+ if list.is_empty(): return
+ var m=MeshInstance3D.new()
+ m.mesh=land().faces(list)
+ m.material_override=land().skin
+ m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ p.mesh.add_child(m)
+ ctx.sound.hear("glass",p.mesh.global_transform*at,-10.,1.6)
 
 # Meshes rebuild once per frame however many pellets landed.
 func flush(t):
@@ -752,15 +876,18 @@ func flush(t):
   var hue=p.hue.duplicate()
   for i in range(0,p.tris.size(),3):
    var n=(p.tris[i+1]-p.tris[i]).cross(p.tris[i+2]-p.tris[i]).normalized()
-   var bent=(p.tris[i]-p.rest_tris[i]).length()
    var c=hue[i]
    if c.a>.02:
     var a=c.a
-    # Paint darkens where it folds and flakes to bare metal in the deepest creases.
-    var flake=sin(p.rest_tris[i].x*37.+p.rest_tris[i].z*23.)*sin(p.rest_tris[i].y*41.+i)
-    c=c.darkened(minf(.42,bent*.7))
-    if bent>.2 and flake>.78: c=Color("8a8580")
-    elif bent>.3 and flake< -.8: c=Color("5a3226")
+    # Only where the metal is creased: shade in the fold, and the paint off its edge.
+    var n0=(p.rest_tris[i+1]-p.rest_tris[i]).cross(p.rest_tris[i+2]-p.rest_tris[i]).normalized()
+    var crease=1.-n.dot(n0)
+    var bent=(p.tris[i]-p.rest_tris[i]).length()
+    var luck=fposmod(sin(p.rest_tris[i].x*91.7+p.rest_tris[i].z*47.3+p.rest_tris[i].y*73.1)*437.5,1.)
+    c=c.darkened(minf(.22,crease*.30))
+    if bent>.06 and crease>.07:
+     if luck>.80: c=c.lerp(Color("9a958e"),.8)
+     elif luck<.09 and crease>.3: c=Color("6b3c2b")
     c.a=a
    for j in 3:
     normals[i+j]=n
@@ -2065,7 +2192,7 @@ func tick(dt):
    t.swing[side]=lerpf(t.swing[side],want,1.-exp(-dt*18.))
    if t.doors[side]: t.parts["door_l" if side<0 else "door_r"].node.rotation.y=-side*t.swing[side]*-1.
   var lit=(mine or (ctx.party.active and ctx.party.wire.taken(t,1))) and t.lights and not t.wrecked
-  for k in t.beams.size(): t.beams[k].visible=lit and not t.parts[["lamp_l","lamp_r"][k]].lost
+  for k in t.beams.size(): t.beams[k].visible=lit and not t.parts[["lamp_l","lamp_r"][k]].lost and (not t.hang.has(["lamp_l","lamp_r"][k]) or sin(ctx.elapsed*31.)*sin(ctx.elapsed*7.3)>-.3)
   tick_guns(t,dt)
   if not t.wrecked and t.wear>=t.k.limit*.7:
    t.smoke-=dt
@@ -2082,6 +2209,7 @@ func tick(dt):
   for name in PANES:
    if not t.parts[name].lost and is_instance_valid(t.parts[name].mesh): t.parts[name].mesh.transparency=.8 if me==t and seat and not chase else 0.
   flush(t)
+  if not t.hang.is_empty(): rattle(t)
   follow_pad(t)
   # Repair.
   if fixable(t) and ctx.key(KEY_H):

@@ -8,6 +8,7 @@ const TOP_SPEED=22.
 const REVERSE_SPEED=6.
 const GRAVITY=12.
 const DROOP=.10
+const CORNER=14.5         # how hard it corners, in m/s2, before the tires let go
 const SPRING=GRAVITY/(4.*(DROOP-.045))
 const DAMPING=6.5
 const PATCHES=[Vector3(-1.94,0,-1.087),Vector3(-1.94,0,1.087),Vector3(2.22,0,-1.087),Vector3(2.22,0,1.087)]
@@ -32,6 +33,7 @@ var hills=false
 var grade=Vector3.ZERO
 var load=1.
 var surface=1.           # 1 dry ground, less on snow, next to nothing on ice
+var tidy=false            # holds the road: only the handbrake makes it slide
 var spinning=0.          # the tires turn faster than the ground goes by
 # What the last call to springs() ran into.
 var strike=0.
@@ -64,9 +66,9 @@ func steer(velocity,angle,throttle,turn,brake,limit_speed,whole,slope,sub,cap=IN
  var lateral=velocity.dot(drive_basis.z)
  var catching=turn*lateral< -1.5
  var counter=turn*turn_input<0. or catching
- turn_input=move_toward(turn_input,turn,sub*(10.5 if counter else (3.5 if not steering else 6.3)))
+ turn_input=move_toward(turn_input,turn,sub*(10.5 if counter else ((6.5 if tidy else 3.5) if not steering else 6.3)))
  if not crest_air:
-  drift=move_toward(drift,1. if handbrake else 0.,sub*(6.5 if handbrake else (3.9 if catching else 1.55)))
+  drift=move_toward(drift,1. if handbrake else 0.,sub*(6.5 if handbrake else ((3.9 if catching else 1.55) if not tidy else 4.5)))
   var goal=clampf(throttle*limit_speed,-cap,cap)
   var decel=17.
   if handbrake:
@@ -103,6 +105,8 @@ func steer(velocity,angle,throttle,turn,brake,limit_speed,whole,slope,sub,cap=IN
   speed=velocity.dot(forward)
  # Let the body keep rotating briefly on release, but catch countersteer quickly.
  var desired_yaw=-turn_input*clampf(speed*.235,-1.32,1.5+drift*.52)
+ # No sharper than the tires can follow, or the nose turns and the truck does not.
+ if tidy: desired_yaw=clampf(desired_yaw,-1.,1.)*1. if absf(speed)<.01 else clampf(desired_yaw,-CORNER*maxf(.3,surface)*lerpf(1.,1.9,drift)/maxf(absf(speed),4.),CORNER*maxf(.3,surface)*lerpf(1.,1.9,drift)/maxf(absf(speed),4.))
  # Ease off to tighten the line, or steer against the slide to catch it.
  var response=21. if catching else (11. if steering else 6.8)
  if steering and not handbrake:
@@ -125,6 +129,7 @@ func steer(velocity,angle,throttle,turn,brake,limit_speed,whole,slope,sub,cap=IN
   var grip=lerpf(road_grip,1.64,drift)
   if catching: grip=maxf(grip,4.6)
   if not steering: grip+=2.*(1.-drift)
+  if tidy: grip=lerpf(13.,grip,drift)
   # Stop a deep power slide from winding up into a spin.
   grip+=smoothstep(.77,.96,absf(slip)/maxf(.01,velocity.length()))*1.7
   if brake and not handbrake: grip=10.
@@ -133,6 +138,7 @@ func steer(velocity,angle,throttle,turn,brake,limit_speed,whole,slope,sub,cap=IN
   var correction=slip*(1.-exp(-sub*grip))
   # Slide instead of transmitting unlimited lateral force through the tires.
   var grip_limit=GRAVITY*sub*(.70 if handbrake else .86)
+  if tidy: grip_limit*=lerpf(1.95,1.,drift)
   if hills: grip_limit*=surface*clampf(load,0.,1.6)*(1.-.45*spinning)
   correction=clampf(correction,-grip_limit,grip_limit)
   velocity-=side*correction
