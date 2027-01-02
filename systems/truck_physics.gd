@@ -8,7 +8,9 @@ const TOP_SPEED=22.
 const REVERSE_SPEED=6.
 const GRAVITY=12.
 const DROOP=.10
-const CORNER=14.5         # how hard it corners, in m/s2, before the tires let go
+const PULL=5.2           # two tons: first gear pulls this hard, and no hill steeper than it
+const POWER=42.          # the faster it goes the less is left to speed up with
+const CORNER=12.         # how hard it corners, in m/s2, before the tires let go
 const SPRING=GRAVITY/(4.*(DROOP-.045))
 const DAMPING=6.5
 const PATCHES=[Vector3(-1.94,0,-1.087),Vector3(-1.94,0,1.087),Vector3(2.22,0,-1.087),Vector3(2.22,0,1.087)]
@@ -66,7 +68,7 @@ func steer(velocity,angle,throttle,turn,brake,limit_speed,whole,slope,sub,cap=IN
  var lateral=velocity.dot(drive_basis.z)
  var catching=turn*lateral< -1.5
  var counter=turn*turn_input<0. or catching
- turn_input=move_toward(turn_input,turn,sub*(10.5 if counter else ((6.5 if tidy else 3.5) if not steering else 6.3)))
+ turn_input=move_toward(turn_input,turn,sub*(10.5 if counter else ((5. if tidy else 3.5) if not steering else (4.2 if tidy else 6.3))))
  if not crest_air:
   drift=move_toward(drift,1. if handbrake else 0.,sub*(6.5 if handbrake else ((3.9 if catching else 1.55) if not tidy else 4.5)))
   var goal=clampf(throttle*limit_speed,-cap,cap)
@@ -90,7 +92,10 @@ func steer(velocity,angle,throttle,turn,brake,limit_speed,whole,slope,sub,cap=IN
    var stretch=1.+grade.length_squared()
    if throttle!=0. and not brake:
     if speed*goal>=0. and absf(speed)>absf(goal): decel=2.2
-    elif speed*goal>=0.: decel=8.6*minf(1.,13./maxf(absf(speed),1.))*sqrt(stretch)
+    elif speed*goal>=0.: decel=minf(PULL,POWER/maxf(absf(speed),1.))*sqrt(stretch)
+    else: decel=9.5
+   elif brake and not handbrake: decel=10.5
+   elif throttle==0.: decel=1.1
    var hold=(1.42 if brake or speed*goal<0. else .86)*surface*GRAVITY*load*stretch/maxf(.35,1.+.86*steep)
    if decel>hold:
     if throttle!=0. and not brake: spinning=clampf((decel-hold)/decel*1.6,0.,1.)

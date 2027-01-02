@@ -351,8 +351,10 @@ func drive(t,dt,throttle,turn,brake):
   if not ride_springs(t,pos,(h-was)/steps,v,pull/maxf(dt,.001),sub,steps): return
   face(t,h)
  # Body rolls on its springs over the wheels.
- t.lean_rate+=(-92.*t.lean-9.*t.lean_rate)*dt
- t.lean_rate+=Vector2((throttle*float(absf(t.speed)<11.)-1.6*float(brake)*signf(t.speed)*minf(1.,absf(t.speed)*.3))*.45,-t.yaw_rate*t.speed*.05)*dt*6.
+ # A heavy body on soft springs: it squats, dives and leans, and takes its time.
+ var soft=1. if not core.hills else 1.9
+ t.lean_rate+=(-92./(1. if not core.hills else 1.7)*t.lean-(9. if not core.hills else 7.)*t.lean_rate)*dt
+ t.lean_rate+=Vector2((throttle*float(absf(t.speed)<11.)-1.6*float(brake)*signf(t.speed)*minf(1.,absf(t.speed)*.3))*.45,-t.yaw_rate*t.speed*.05)*dt*6.*soft
  t.lean=(t.lean+t.lean_rate*dt).limit_length(.15)
  for i in 4:
   if t.loose.has(i): continue
