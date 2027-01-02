@@ -1,7 +1,7 @@
 {
-"build": 58,
-"at": "25b880de0c9145e6e6854bf7dca61e1337dbef3a",
-"note": "Night Hunt titans are overgrown with glowing mushrooms",
+"build": 59,
+"at": "0cc372161619c2a9db420d07dec8e4693a95a612",
+"note": "Build 59: real collision, Knothole fixed, vaulting",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -84,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"1a62e878f334291869f88f4b71f8c157ee774b6bdb11d2ca86cccf2b48cef87b",
+"be4ba010e48e7d5c7c60457e7f40538407a26f4ead94b392beff67a3a5546b8a",
 3
 ],
 "craft.gd": [
@@ -164,8 +164,8 @@
 4232
 ],
 "maps/world.gd": [
-"46f6f58a4e160909faa4eda2a490b9481572b1f5d8f4aa8cd4c50baf6dc3d00d",
-93835
+"e3ee9ad1a97fea6f1abe0b4a7aff24ed97de45b94ee2fd964a371351a0815403",
+96968
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -180,19 +180,19 @@
 8880212
 ],
 "models/wild.bin": [
-"0114f63c5b9af00fa9bb4675bfe5d7d48d37eba325a71a503dca633b02e7ba28",
-4946036
+"176ff7742572a92d477c95c97e8fee91e6b2bd0426f443226b11fb8e0f85c8e2",
+4983562
 ],
 "models/world.bin": [
-"f0a8cbe39225e116dfc10fe8100e36134b155b7188c7a8d4784a82392bfec813",
-5376788
+"7fc7339ceade2600e57e74974cdfe363b8c2da14c51dd913fa8022717214e72d",
+5379213
 ],
 "night_vision.gd": [
 "d143d3c99fed6be93eec8e2bdd6c80dfb07c0a669bdae523b5912f2f088cf2c0",
 14675
 ],
 "party.gd": [
-"ed981163d70e075f5350087a6bb3ad690b6493875bf0252209e0cfce2105a027",
+"28edf3c10831d8cbb258086ec9cc6ca81cd65345e1fcf89bc599d04cee7695df",
 19774
 ],
 "porch_session.gd": [
@@ -316,8 +316,8 @@
 3858
 ],
 "systems/lowbody.gd": [
-"e71afc679a151a214fe4bfb5a18fbd49f4ea8cc00031cdb0479ed61a5dfcdb84",
-38599
+"986e3826e29e3085b3a848e3eb39964f64d2d870bb1bc8ecb60557887377eb9d",
+38867
 ],
 "systems/lowcars.gd": [
 "1320288ca04675b519abd290cc96cb0b88b607fd3f5ab451f54b1f2731b6afab",
@@ -344,12 +344,12 @@
 19066
 ],
 "systems/lowknot.gd": [
-"e693472a7721cba241fc387cf152c780803faa6ccd735540e56f30ed9b8dfa14",
-24049
+"d1211e8234cff731ab632058d9b2369558c0d47f0783ba4ab700d6406e267748",
+24513
 ],
 "systems/lowland.gd": [
-"ee8f918e8cbb71892261a7d660852fa31fb41c396c92cfc69e5626bd343605e5",
-92735
+"24a5a3977a77dd21bcad840ae5eb884b8600ac609073e22029b189af9a48459f",
+93168
 ],
 "systems/lowlight.gd": [
 "190c2bfb08aefda1a5cbc7f6601d61e90dda9fd572d9a661e854b5a783a29e0c",
@@ -366,6 +366,10 @@
 "systems/lowmirror.gd": [
 "3d6e49a8a77cc5e6ba068257c606eb00239f7d13ba21b44f57252160e42dd645",
 5370
+],
+"systems/lowstep.gd": [
+"19fc53ccc4221845292c1567f6a81e1b69e533f95e6c727b52b28b24e8e85a0a",
+11013
 ],
 "systems/lowtown.gd": [
 "4a2ec71d27941552808c226bb17193e43073d5de04396f649559807b04f0239f",
@@ -420,8 +424,8 @@
 8383
 ],
 "systems/sound.gd": [
-"4c220542444f9e9c7d3d2fb398c4f85ec94ceee4b4ee861210892042febd5500",
-35647
+"b2f1417dd473aee8e5528622bbae76d727b761367ba486b9838685a122e8aac2",
+35815
 ],
 "systems/system.gd": [
 "a0999cb552c3887d505c8866bace8f4e48a00d53d229e0a5352e48e313487a54",
