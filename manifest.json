@@ -1,7 +1,7 @@
 {
-"build": 62,
-"at": "544433168f89f9dafdfdb7e29a85aa489bab8df1",
-"note": "Blizzards no longer stop under arches and ledges",
+"build": 63,
+"at": "f33c57a94a9f18939fa2b323700ec199c6d923fb",
+"note": "Driving: real hill physics, jump out while moving or rolling",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -84,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"606b7d0891b4db74edb21c241c302f298bf6ca4a6158deca6b58c15c950ab5f2",
+"eecd262c3ecab667b61ebb70835f3b181a1d1530d3ebc0ef99a3a8dc3d5b193f",
 3
 ],
 "craft.gd": [
@@ -112,8 +112,8 @@
 948
 ],
 "low_wire.gd": [
-"b9197c116fb9d4768d565d1294579fdf54709b281698e595a62810b2ffab27e3",
-36818
+"811aeb1a417a7b3211d5c18a8abd35b96502d3f081ad16a02cc5ff22fe13f5ed",
+37796
 ],
 "main.tscn": [
 "0d6a9078eace9c099c7949051dac5b3d7fd036b56a07077c73231270303bd1dd",
@@ -164,8 +164,8 @@
 4232
 ],
 "maps/world.gd": [
-"1ce6c32048375f63206019d22ef377bba9c1c2072deb2d3f34dfc3da41eb07b3",
-98274
+"373ae17c3b139ecad9423ed64ba67fcc19ba9c9a63f0c94b42a7fbefa260aabd",
+98210
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -192,7 +192,7 @@
 14675
 ],
 "party.gd": [
-"b77eacf08d5248849452155d7f066d5cc4347042edab51e9ed0df63d6110583c",
+"0d6723ba2da85a0be13df64a04ef9fcd978a78e05d10e3380b57c286aab58bc9",
 19774
 ],
 "porch_session.gd": [
@@ -380,8 +380,8 @@
 22008
 ],
 "systems/lowtruck.gd": [
-"47e9edd5e221f2c5147b1fea8a8e48e6f3e32b88903e5a70e0f63aca834ed026",
-78950
+"e4f0c8e615e6929173dd6b332790605c192537b13bf889074bd0e3b09d4486c8",
+83273
 ],
 "systems/lowwild.gd": [
 "9376c3306caf9092f5b73601d588ad39e7c2b958954f7b39cc5f8e70e098ef3d",
@@ -444,8 +444,8 @@
 10247
 ],
 "systems/truck_physics.gd": [
-"ee4f4b92898f24379988a335b08375315ed01630413b58da7b34ad381305ffdb",
-8036
+"affac0c5d1ea5dea5d61c930168dd9e99acf095af2f44f3031050e8036ae32d7",
+12217
 ],
 "systems/turrets.gd": [
 "923a3bdfac737f03b0a243a4100e799720994d4d6cedb633cf210b1719538611",
