@@ -1,7 +1,7 @@
 {
-"build": 61,
-"at": "32f67efb9659bcbc549c19da709670662f35d498",
-"note": "Flickering floors in Frostbite and the other towns fixed",
+"build": 62,
+"at": "544433168f89f9dafdfdb7e29a85aa489bab8df1",
+"note": "Blizzards no longer stop under arches and ledges",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -84,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"2a62cf402cd3396aa00f55f892f4545f308f74d01c8caa0f2837b1982f821595",
+"606b7d0891b4db74edb21c241c302f298bf6ca4a6158deca6b58c15c950ab5f2",
 3
 ],
 "craft.gd": [
@@ -328,8 +328,8 @@
 26464
 ],
 "systems/lowfrost.gd": [
-"5035e5681b068162c24fc22a4d68498b939a0f0c2e7567871fc3a1071722025d",
-46739
+"bfde7ada7994822568402588a4f4003691fdc72889cfa95a18b439a59c36bbc1",
+47016
 ],
 "systems/lowguns.gd": [
 "b8e97c0791cdc3e64abab9199f1d7c648de35826855422f721c508d84c9860b3",
