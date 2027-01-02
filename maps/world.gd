@@ -2063,7 +2063,8 @@ func wires():
 # Painted boards: one sheet of paintings, cut up over a few big meshes, and the wood that holds them.
 func signs():
  var L=land()
- var img=Image.load_from_file("res://models/signs.webp")
+ var img=Image.new()
+ img.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://models/signs.bin"))
  img.generate_mipmaps()
  var mat=StandardMaterial3D.new()
  mat.albedo_texture=ImageTexture.create_from_image(img)
