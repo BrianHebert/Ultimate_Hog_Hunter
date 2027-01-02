@@ -1,7 +1,7 @@
 {
-"build": 66,
-"at": "04edb6870ef2a598ba98fb102c064d1a2c2829b7",
-"note": "Trucks can jump over rocks, logs and low things, and roll over small ones",
+"build": 67,
+"at": "404e08bd814f67d2702ce5ed2b5df6eb062fdda3",
+"note": "Build 67: new island, swimming, gun and clothes shops in every town, painted signs",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -84,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"8e37bed9dff3949ffd23ae638260dff869f5cc26e551f2a9e5e289a8888949fa",
+"7f3d905fd916ac40ded4007bbe76e90633bb99a856b7bf512eaf5ae1e91f6ca7",
 3
 ],
 "craft.gd": [
@@ -112,8 +112,8 @@
 948
 ],
 "low_wire.gd": [
-"811aeb1a417a7b3211d5c18a8abd35b96502d3f081ad16a02cc5ff22fe13f5ed",
-37796
+"11968bc969f64a2ba7af9b143cc1c408f3fd08e7a5b0789ae12869800127885a",
+37810
 ],
 "main.tscn": [
 "0d6a9078eace9c099c7949051dac5b3d7fd036b56a07077c73231270303bd1dd",
@@ -144,8 +144,8 @@
 11057
 ],
 "maps/map.gd": [
-"0b64b63d48f4800fcd58e075a754d3ea96ab760bafe1f7a9a5ae86653d9b9a0f",
-12629
+"7e7f5b3d644a11e39c38797e2b26e6662aa17ab150a8e7f105a625e335edb8a7",
+12645
 ],
 "maps/paved.gd": [
 "042bf597d8fb0ab8da5aea098f4140e9f095fcfb02c958b170b3d54f6cd20064",
@@ -164,8 +164,8 @@
 4232
 ],
 "maps/world.gd": [
-"f66142d52c7cd8050427922d3f9b92fbe36ec6d262c818a5cdaaa1abbcbe1b9a",
-98765
+"751e53369e42bd9dcb333aaff80d86c7bbd59755ac683933abab520d49bf2289",
+102958
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -179,25 +179,29 @@
 "b5bab0d500c0e338716f0adc9e8d0e3cc32fab93672496c7aec94275aad10100",
 8880212
 ],
+"models/signs.webp": [
+"18652de8283b467a80646ae5f3f0cd076fe0bababc064ce779ad58768f1f2ccc",
+751724
+],
 "models/wild.bin": [
-"1b6e89cb0cacade8cc21e8d8b1e06d3b002fc1cfd7ad75c6fac47d24f4922119",
-5734616
+"b5fb5400dffacebef30ec5e6a94aa1680cd737a810fe92f9babf99057fc0b6ea",
+6181387
 ],
 "models/world.bin": [
-"c10138a9e93ac3fcda92d35d190efce70472347a6e4be7dc3fa822df3ca15b88",
-5365141
+"89712494ba70a697b9735ed6c6758d1c9dfa9d387be4efc195f35390352c8845",
+4701081
 ],
 "night_vision.gd": [
 "d143d3c99fed6be93eec8e2bdd6c80dfb07c0a669bdae523b5912f2f088cf2c0",
 14675
 ],
 "party.gd": [
-"fcd94ec16228738cba43405718fb77085d3290de8299ba0de19f6c39aba026cc",
+"591ed8a804b4eb64b896455abd6119bc09ccbe00e4ccb91e5136de85826f37b7",
 19774
 ],
 "porch_session.gd": [
-"7fe3b76d772a3203a7f401bb8148bff1d0d7210a1b8c5c7d2a164b97ee9f2adc",
-17062
+"39f25aa4ba63d049b289d6ae34448532ff14fa470765d8739566491de45916b1",
+17207
 ],
 "project.godot": [
 "809301fec880fa774e0dd5412454a2855285d2d8ab14fdbb757f6ba175237755",
@@ -316,8 +320,8 @@
 3858
 ],
 "systems/lowbody.gd": [
-"b6d6332d1a302fb75a231539c94dccc7cabb4a7cc5aaef2f3ca9d03688702fc5",
-38988
+"79afe5183bbcdf9af6e908e628034ae1ea424185ab5222665f043b8a64307251",
+39194
 ],
 "systems/lowcars.gd": [
 "1320288ca04675b519abd290cc96cb0b88b607fd3f5ab451f54b1f2731b6afab",
@@ -328,8 +332,8 @@
 26464
 ],
 "systems/lowfrost.gd": [
-"bfde7ada7994822568402588a4f4003691fdc72889cfa95a18b439a59c36bbc1",
-47016
+"ac14db6840e69a69177e1da44e8761a9e302e41b8df123e280e255b5c08af755",
+47268
 ],
 "systems/lowguns.gd": [
 "b8e97c0791cdc3e64abab9199f1d7c648de35826855422f721c508d84c9860b3",
@@ -348,12 +352,12 @@
 19066
 ],
 "systems/lowknot.gd": [
-"6c16bf7202a57ed37c92590e79e60de83bf57f13d4c0f3798e3e0994e946e511",
+"5807869bbd129990625d6ab2a9e052dbed8e2aacc53e61334ea22959f3854f0a",
 24627
 ],
 "systems/lowland.gd": [
-"47fb86245312b4fab0f783bbbc4b0fd2ffaba319250c753e74234126a8bd4b89",
-93505
+"adf6d67666ce5b924b43e5f6e6ee9384b98571cf540f78fdfe2f5a664b92aba2",
+93917
 ],
 "systems/lowlight.gd": [
 "c607a7279379bd96bd28f256375715655ef7ac8817e0463e70cb725c1c609a25",
@@ -364,24 +368,32 @@
 23383
 ],
 "systems/lowlook.gd": [
-"7d55f0f58f73e05898683107bc95d2bd2e52fd2dc90fd98c9b302f4bd000ffe4",
-12806
+"a565f826720f60b74e262bec58a6b3c23eea2b3a8abb0c9e45cb26fd31c85020",
+12802
 ],
 "systems/lowmirror.gd": [
-"3d6e49a8a77cc5e6ba068257c606eb00239f7d13ba21b44f57252160e42dd645",
-5370
+"8a7057db731d504aa41dea5e09069c17ed9fa5b3e4357a6af7ccf4678a66f75b",
+5834
+],
+"systems/lowshops.gd": [
+"c96236229c22cc344788f1ce366a71e7221f82dbb9a8020e194b01d395dfd0c1",
+4703
 ],
 "systems/lowstep.gd": [
 "bd7f5b63b679383065e05b0345f8b33cd6ac6301072b1bc57abbbb98b5c36b30",
 11063
 ],
+"systems/lowswim.gd": [
+"46e8adb6f96727f7054133a1a177ba8904e88e4c5dd266056d2ec2e0bbf7720b",
+9465
+],
 "systems/lowtown.gd": [
-"9acfb1d58ae3a72e158b141d26d808f0c5d9dc268d1d49ec082bdca2469868b3",
+"8ac5cafd290f638cf86b2d4cf9673ec4c057663b74bf6afb8e634bab855bc39e",
 22008
 ],
 "systems/lowtruck.gd": [
-"38207bc10d29b30ff248bc7b41dc303d4a2f9c9357df5df7832ef473cbd0aa38",
-90158
+"1cca530306e604c3ff9c4af87102058428c8b6d1fcb777c0377340ffa3cebaf8",
+90233
 ],
 "systems/lowwild.gd": [
 "9376c3306caf9092f5b73601d588ad39e7c2b958954f7b39cc5f8e70e098ef3d",
