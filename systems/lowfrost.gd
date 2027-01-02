@@ -383,10 +383,7 @@ func weather(dt):
  roof_in-=dt
  if roof_in<=0. and out>0.:
   roof_in=.25
-  var q=PhysicsRayQueryParameters3D.create(ctx.cam.global_position,ctx.cam.global_position+Vector3.UP*11.,land().step.SOLID)
-  q.hit_back_faces=true
-  var hit=ctx.get_world_3d().direct_space_state.intersect_ray(q)
-  sheltered=not hit.is_empty()
+  sheltered=indoors(ctx.cam.global_position)
  if out<=0.: sheltered=false
  roof=move_toward(roof,float(sheltered),dt*2.2)
  var day=clampf(1.-land().lights.turn,0.,1.)
@@ -420,6 +417,20 @@ func weather(dt):
   var f=-ctx.cam.global_basis.z
   for i in 2: land().trucks.puff(ctx.cam.global_position+f*(.75+.1*i)-ctx.cam.global_basis.y*.30,f*(.35+.2*i)+Vector3(0,.12,0)+Vector3.RIGHT*blow*1.5,Color("dfe9ee"),.018,.035,.8,.22)
 var sheltered=false
+
+# A roof straight above and on every side. An arch, a ledge or a tree is no shelter.
+func indoors(p):
+ var space=ctx.get_world_3d().direct_space_state
+ var open=0
+ for i in 13:
+  var way=Vector3.UP if i==0 else Vector3(cos(i*PI/6.),.6,sin(i*PI/6.)).normalized()
+  var q=PhysicsRayQueryParameters3D.create(p,p+way*16.,land().step.SOLID)
+  q.hit_back_faces=true
+  if space.intersect_ray(q).is_empty():
+   if i==0: return false
+   open+=1
+   if open>3: return false
+ return true
 
 func warmth(p):
  var best=0.
