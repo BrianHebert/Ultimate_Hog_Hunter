@@ -1,7 +1,7 @@
 {
-"build": 67,
-"at": "404e08bd814f67d2702ce5ed2b5df6eb062fdda3",
-"note": "Build 67: new island, swimming, gun and clothes shops in every town, painted signs",
+"build": 68,
+"at": "d5997b63033af3073661ee7f6bd7c707acbd8076",
+"note": "New island, swimming, gun and clothes shops in every town, painted signs",
 "files": {
 "Classic.tscn": [
 "fd169e07329f445a5d457f04b1373d0e913f58ffa6a47501ed371022c0b85a1d",
@@ -84,7 +84,7 @@
 10396
 ],
 "build.txt": [
-"7f3d905fd916ac40ded4007bbe76e90633bb99a856b7bf512eaf5ae1e91f6ca7",
+"89e56b272669de11431602f3c77e560ecf6c61512fa8db5ac0006606e88d5282",
 3
 ],
 "craft.gd": [
@@ -164,8 +164,8 @@
 4232
 ],
 "maps/world.gd": [
-"751e53369e42bd9dcb333aaff80d86c7bbd59755ac683933abab520d49bf2289",
-102958
+"21c4774b67975e33bdb3abf54405b2413524a35f1a916af36d6105b6d8c19dfa",
+103005
 ],
 "maps/yard.gd": [
 "3fd5402d6ceab5d7e616c5e51da262189dce29d448cdca52eae4593874bb3c21",
@@ -179,7 +179,7 @@
 "b5bab0d500c0e338716f0adc9e8d0e3cc32fab93672496c7aec94275aad10100",
 8880212
 ],
-"models/signs.webp": [
+"models/signs.bin": [
 "18652de8283b467a80646ae5f3f0cd076fe0bababc064ce779ad58768f1f2ccc",
 751724
 ],
