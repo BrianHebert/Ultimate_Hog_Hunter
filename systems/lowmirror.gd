@@ -3,11 +3,11 @@ extends "res://systems/system.gd"
 # The standing mirror in the lodge. A second camera on the far side of the glass
 # sees the room and a copy of the hunter that only the mirror shows. While you
 # choose clothes that copy turns with the mouse.
-const CENTER=Vector3(8.62,1.75,3.55)      # middle of the glass, facing into the room
+const CENTER=Vector3(-8.62,1.75,-3.55)      # middle of the glass, facing into the room
 const SIZE=Vector2(1.5,2.1)
 const TWIN=1<<15
 const DEEP=1.55                            # how far from the glass you stand to dress
-var at=Transform3D(Basis.IDENTITY,CENTER)   # where the glass is: it goes along to the shops
+var at=Transform3D(Basis(Vector3.UP,PI),CENTER)   # where the glass is: it goes along to the shops
 var feet=-1.25
 var frame
 var view
@@ -21,11 +21,11 @@ var ragged=false
 func land(): return ctx.lowland
 
 func build():
- at=Transform3D(Basis.IDENTITY,CENTER)
+ at=Transform3D(Basis(Vector3.UP,PI),CENTER)
  feet=land().map.FLOOR-CENTER.y
  frame=land().lights.fixed_part(land().piece("mirror",ctx.world))
- frame.position=CENTER-Vector3(0,1.25,0)+Vector3(.03,0,0)
- frame.rotation.y=-PI*.5
+ frame.position=CENTER-Vector3(.03,1.25,0)
+ frame.rotation.y=PI*.5
  view=SubViewport.new()
  view.size=Vector2i(780,1092)
  view.use_hdr_2d=true
@@ -41,7 +41,7 @@ func build():
  glass.mesh=QuadMesh.new()
  glass.mesh.size=SIZE
  glass.position=CENTER
- glass.rotation.y=-PI*.5
+ glass.rotation.y=PI*.5
  glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  glass.layers=1<<14
  var mat=ShaderMaterial.new()
@@ -62,7 +62,7 @@ void fragment(){
  ctx.world.add_child(glass)
  ctx.cam.cull_mask&=~TWIN
  # A soft lamp over the glass, for whoever stands in front of it.
- land().lights.always.append(land().lights.omni(CENTER+Vector3(-.75,1.05,.55),"fff1dc",4.2,1.7))
+ land().lights.always.append(land().lights.omni(CENTER+Vector3(.75,1.05,-.55),"fff1dc",4.2,1.7))
  twin=null
  skin_key=""
 
@@ -71,7 +71,7 @@ func move(to,low):
  feet=low
  frame.transform=at*Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(.03,-1.25,0))
  glass.transform=at*Transform3D(Basis(Vector3.UP,-PI*.5),Vector3.ZERO)
-func home(): move(Transform3D(Basis.IDENTITY,CENTER),land().map.FLOOR-CENTER.y)
+func home(): move(Transform3D(Basis(Vector3.UP,PI),CENTER),land().map.FLOOR-CENTER.y)
 
 func stop():
  ctx.cam.cull_mask|=TWIN

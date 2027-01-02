@@ -33,6 +33,7 @@ var beat=0
 var palms=[]              # where both hands are, for the others to see
 
 func lodge(): return ctx.lowland.map
+const TURN=Transform3D(Vector3(-1,0,0),Vector3(0,1,0),Vector3(0,0,-1),Vector3.ZERO)
 func arms(): return ctx.lowland.arms
 func on(): return id>=0
 func ready_now(): return on() and u>=ending and not returning
@@ -55,10 +56,10 @@ func start(which,wall):
  stand=[ctx.origin,ctx.yaw,ctx.pitch]
  ctx.selected=id
  ctx.edit_slot=int(id==ctx.data.secondary)
- hooks=lodge().wall_guns[id].transform
+ hooks=TURN*lodge().wall_guns[id].transform
  lodge().wall_guns[id].hide()
  build(hooks)
- var from=ctx.cam.global_transform
+ var from=TURN*ctx.cam.global_transform
  var last=close_up()
  if wall:
   var mid=hooks*box.get_center()
@@ -88,7 +89,7 @@ func build(at):
  while kit.size()<6: kit.append(0)
  gun=ctx.lowland.body.build_gun(ctx.world,id,kit)
  gun.flash.hide()
- gun.root.transform=at
+ gun.root.transform=TURN*at
  box=measure(gun.root)
  for n in gun.fitted[5]:
   for l in n.find_children("*","SpotLight3D",true,false): l.hide()
@@ -144,7 +145,7 @@ func eye():
 # Held across the body on the way over.
 func held():
  var b=Basis.from_euler(Vector3(.12,PI*.5-.22,.16))*Basis().scaled(Vector3.ONE*size())
- return ctx.cam.global_transform*Transform3D(b,Vector3(-.02,-.34,-.78)-b*box.get_center())
+ return TURN*ctx.cam.global_transform*Transform3D(b,Vector3(-.02,-.34,-.78)-b*box.get_center())
 
 func ease_in(a,b,x): return smoothstep(a,b,x)
 
@@ -168,11 +169,11 @@ func camera(dt):
  if u>=ending: view=close_up() if view==null else view.interpolate_with(close_up(),1.-exp(-6.*dt))
  elif view!=null and u<walk[1]: view=null
  if view!=null: at=at.interpolate_with(view,smoothstep(walk[1],ending,u))
- ctx.cam.global_transform=at
+ ctx.cam.global_transform=TURN*at
  ctx.cam.fov=lerpf(74.,50.,ease_in(walk[1],ending-.25,u)) if u>walk[1] else 74.
  # Friends in the lobby see where the hunter really is.
  var feet=ctx.cam.global_position
- ctx.origin=Vector3(feet.x,lodge().FLOOR,maxf(feet.z,-3.9))
+ ctx.origin=Vector3(feet.x,lodge().FLOOR,minf(feet.z,3.9))
  ctx.yaw=ctx.cam.global_basis.get_euler().y
  place()
 
@@ -186,7 +187,7 @@ func place():
   # Up off the hooks first, then toward you.
   at=blend(hooks.translated(Vector3(0,.07*ease_in(0.,.35,off),.12*off)),hold,ease_in(.25,1.,off))
  else: at=blend(hold,lying(),laid)
- gun.root.global_transform=at
+ gun.root.global_transform=TURN*at
 
 func blend(a,b,k):
  var c=a*box.get_center()

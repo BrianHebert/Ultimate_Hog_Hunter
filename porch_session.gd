@@ -132,16 +132,16 @@ func tick(dt):
   L.statue.v=1.2 if g.guide_walk else 0.
   L.statue.beat+=L.statue.v*dt*[3.9,3.3,1.75][g.guide_type]
   g.lowland.animate(L.statue,dt)
-  L.statue.root.rotation=Vector3(0,PI-.3+spin.x*2.,0)
-  L.statue.root.position=Vector3(-7.4,L.FLOOR+.93,-4.4)
+  L.statue.root.rotation=Vector3(0,-.3+spin.x*2.,0)
+  L.statue.root.position=Vector3(7.4,L.FLOOR+.93,4.4)
 
 # The lodge asks this every frame. True while a station, not you, has the camera.
 func camera(_dt):
  var L=lodge()
  if intro>0.:
   var t=1.-intro/3.8
-  g.cam.position=Vector3(9.-t*7.,3.2+t*.5,27.-4.*t)
-  g.cam.look_at(Vector3(0,3.1-.3*t,2))
+  g.cam.position=Vector3(t*7.-9.,3.2+t*.5,4.*t-27.)
+  g.cam.look_at(Vector3(0,3.1-.3*t,-2))
   g.cam.fov=58.-t*4.
   return true
  if sheet=="GUN BENCH":
@@ -151,11 +151,11 @@ func camera(_dt):
  var to:Transform3D
  var fov=46.
  match sheet:
-  "MAP TABLE": to=Transform3D(Basis.IDENTITY,Vector3(0,3.4,1.5)).looking_at(Vector3(0,1.2,-1.05))
+  "MAP TABLE": to=L.TURN*Transform3D(Basis.IDENTITY,Vector3(0,3.4,1.5)).looking_at(Vector3(0,1.2,-1.05))
   "TRUCKS":
-   to=Transform3D(Basis.IDENTITY,Vector3(18,2.7,15.5)).looking_at(Vector3(18,1.2,3.))
+   to=L.TURN*Transform3D(Basis.IDENTITY,Vector3(18,2.7,15.5)).looking_at(Vector3(18,1.2,3.))
    fov=52.
-  "FIELD GUIDE": to=Transform3D(Basis.IDENTITY,Vector3(-5.6,2.35,-2.7)).looking_at(Vector3(-7.4,1.72,-4.4))
+  "FIELD GUIDE": to=L.TURN*Transform3D(Basis.IDENTITY,Vector3(-5.6,2.35,-2.7)).looking_at(Vector3(-7.4,1.72,-4.4))
   _: to=last
  last=to
  var u=smoothstep(0.,1.,mix)

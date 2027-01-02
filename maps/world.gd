@@ -89,8 +89,8 @@ func soil(p):
 func height(p):
  if absf(p.x)<26. and absf(p.z)<12.:
   if indoors(p): return FLOOR
-  if absf(p.x)<2.05 and p.z>=9.25 and p.z<10.5: return lerpf(FLOOR,soil(p),clampf((p.z-9.25)/1.2,0.,1.))
-  if absf(p.x-18.)<6.4 and absf(p.z-2.2)<5.: return .04
+  if absf(p.x)<2.05 and p.z<=-9.25 and p.z>-10.5: return lerpf(FLOOR,soil(p),clampf((-p.z-9.25)/1.2,0.,1.))
+  if absf(p.x+18.)<6.4 and absf(p.z+2.2)<5.: return .04
  if spans:
   var y=on_bridge(p)
   if y>-INF: return y
@@ -977,7 +977,7 @@ func mow(key):
   var size=r.randf_range(.75,1.3)
   var turn=r.randf()*TAU
   var shade=r.randf_range(.93,1.09)
-  if p.z<12. and p.z>-9. and absf(p.x)<12. or absf(p.x-18.)<8. and absf(p.z-3.)<8.: continue
+  if p.z>-12. and p.z<9. and absf(p.x)<12. or absf(p.x+18.)<8. and absf(p.z+3.)<8.: continue
   # Look a step aside, so patches have ragged edges.
   var what=cover_at(p+Vector3(r.randf_range(-2.4,2.4),0,r.randf_range(-2.4,2.4)))
   if what==0: continue
@@ -1665,7 +1665,7 @@ func lost_all():
 
 # ---------------------------------------------------------------- selling
 
-const SELL=Vector3(27,0,38)
+const SELL=Vector3(-31,0,-38)
 const WIDE=3.2
 const PRICE={"forager":55,"pack":105,"titan":275}
 
@@ -1717,15 +1717,15 @@ func zone():
  n.set_meta("id","skyline")
  ctx.world.add_child(L.off(n))
  n.position=z
- words("SELL",z+Vector3(0,.09,.1),Vector3(-PI*.5,0,0),.02,Color("f0b43c"))
- var at=z+Vector3(0,0,H+1.3)
+ words("SELL",z+Vector3(0,.09,-.1),Vector3(-PI*.5,PI,0),.02,Color("f0b43c"))
+ var at=z+Vector3(0,0,-H-1.3)
  for d in [-1.7,1.7]:
-  plank(at+Vector3(d,1.2,.08),Vector3(.16,2.4,.16),Color("7a5234"))
+  plank(at+Vector3(d,1.2,-.08),Vector3(.16,2.4,.16),Color("7a5234"))
   L.pads.append([Vector2(at.x+d,at.z),.2])
  plank(at+Vector3(0,2.05,0),Vector3(4.2,2.1,.14),Color("2f4a3c"))
  plank(at+Vector3(0,3.16,0),Vector3(4.4,.14,.24),Color("d9cfba"))
  L.block(at+Vector3.UP*1.5,Vector3(4.2,3.,.3))
- words("WE BUY HOGS\nFORAGER   $%d\nPACK HOG   $%d\nTITAN   $%d"%[PRICE.forager,PRICE.pack,PRICE.titan],at+Vector3(0,2.05,-.09),Vector3(0,PI,0),.0052,Color("f4efdf"))
+ words("WE BUY HOGS\nFORAGER   $%d\nPACK HOG   $%d\nTITAN   $%d"%[PRICE.forager,PRICE.pack,PRICE.titan],at+Vector3(0,2.05,.09),Vector3.ZERO,.0052,Color("f4efdf"))
 
 func words(text,at,turn,size,color):
  var l=Label3D.new()
@@ -2325,8 +2325,8 @@ func build():
  gas()
  mine()
  lakeside()
- for q in [[35,46,2.2],[19.5,36,1.],[20.6,36.6,.3]]: put("crate",Vector3(q[0],0,q[1]),q[2],Vector2(.38,.38),.7,1.2,200.)
- put("sign",Vector3(23.,0,8.6),0.,null,0.,1.1,200.)
+ for q in [[-38,-46,2.2],[-24.5,-42,1.],[-25.6,-42.6,.3]]: put("crate",Vector3(q[0],0,q[1]),q[2],Vector2(.38,.38),.7,1.2,200.)
+ put("sign",Vector3(-25.3,0,-8.6),PI,null,0.,1.1,200.)
  for n in rotors: n.set_meta("loose",true)
  bake()
 
@@ -2350,7 +2350,7 @@ func begin():
 
 # ---------------------------------------------------------------- every frame
 
-func stations(): return STATIONS.slice(0,4)+[["TRUCKS",Vector3(25.9,0,9.),1.9],["SKIP TO NIGHT" if sky()<.5 else "SKIP TO MORNING",Vector3(2.6,.5,5.5),2.1]]
+func stations(): return STATIONS.slice(0,4)+[["TRUCKS",Vector3(-25.9,0,-9.),1.9],["SKIP TO NIGHT" if sky()<.5 else "SKIP TO MORNING",Vector3(-2.6,.5,-5.5),2.1]]
 
 # For testing, until he has no more use for it: a button next to the front door that
 # jumps to full night, or from the night to seven in the morning.
@@ -2359,10 +2359,10 @@ func skip_time():
  ctx.say("NIGHT" if clock>DAY else "MORNING",2.)
 
 func night_button():
- var at=Vector3(2.6,FLOOR+1.35,5.74)
+ var at=Vector3(-2.6,FLOOR+1.35,-5.74)
  plank(at,Vector3(.46,.6,.06),Color("2b2f36"))
- plank(at+Vector3(0,-.08,-.05),Vector3(.2,.2,.07),Color("c8402f"))
- words("NIGHT\nDAY",at+Vector3(0,.17,-.035),Vector3(0,PI,0),.0011,Color("f4efdf"))
+ plank(at+Vector3(0,-.08,.05),Vector3(.2,.2,.07),Color("c8402f"))
+ words("NIGHT\nDAY",at+Vector3(0,.17,.035),Vector3.ZERO,.0011,Color("f4efdf"))
 
 func hands_full():
  var T=land().trucks
