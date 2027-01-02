@@ -359,7 +359,7 @@ func drive(t,dt,throttle,turn,brake):
  for i in 4:
   if t.loose.has(i): continue
   var w=t.wheels[i]
-  w.position.y=move_toward(w.position.y,t.k.axles[i].y+core.stroke(shared(t.root.transform),i,land().height),dt*3.5)
+  w.position.y=move_toward(w.position.y,t.k.axles[i].y+core.stroke(shared(t.root.transform),i,floor_y if core.hills else land().height),dt*3.5)
   w.rotation.y=-t.steer*.38 if i<2 else 0.
   w.rotation.z=t.bent[i]
   w.get_child(0).rotation.x+=(t.speed+core.spinning*9.*signf(throttle))*dt/t.k.radius*(1. if i%2==0 else -1.)
@@ -412,6 +412,28 @@ func face(t,h):
  var off=angle_difference(atan2(-f.x,-f.z),h)
  if absf(off)>.0005: t.root.basis=(Basis(Vector3.UP,off)*t.root.basis).orthonormalized()
 
+# The ground under a tire, or whatever lies on it: a rock, a log, the roof of a car.
+# Only looked for where there is something to find.
+var felt=[Vector3.INF,0.,0.,Vector3.UP]
+func feel(p,rise):
+ if felt[0]==p and felt[1]==rise: return
+ felt=[p,rise,land().height(p),null]
+ if near_things.is_empty(): return
+ var q=PhysicsRayQueryParameters3D.create(p+Vector3.UP*rise,p+Vector3.DOWN*.45,1)
+ var hit=ctx.get_world_3d().direct_space_state.intersect_ray(q)
+ if hit.is_empty() or hit.position.y<felt[2]+.03: return
+ var n=hit.normal if hit.normal.y>0. else -hit.normal
+ if n.y<.3: return
+ felt[2]=hit.position.y
+ felt[3]=n
+func floor_y(p,rise=.5):
+ feel(p,rise)
+ return felt[2]
+func floor_n(p,rise=.5):
+ feel(p,rise)
+ if felt[3]==null: felt[3]=land().slope(p)
+ return felt[3]
+
 # What the tires stand on.
 func footing(t):
  var M=land().map
@@ -425,7 +447,7 @@ func on_slope(t,pos,twist,v,accel,dt):
  var core=t.core
  var at=shared(t.root.transform)
  var flying=core.crest_air
- var made=core.springs_on(at,pos,twist,accel,dt,land().height,land().slope,t.loose,v)
+ var made=core.springs_on(at,pos,twist,accel,dt,floor_y,floor_n,t.loose,v)
  v+=made[5]
  t.handoff=maxf(0.,t.handoff-dt)
  if flying and core.supported and core.strike>1.5:
@@ -445,12 +467,22 @@ func scuff(t,made,v):
  var core=t.core
  var deepest=0.
  var raise=0.
- for i in 9:
-  var point=Vector3([t.k.nose+.11+t.front,.3,t.k.tail-.15][i/3],minf(.5,t.k.sill-.02),(t.k.wide-.08)*(i%3-1))
+ var spots=[]
+ for i in 9: spots.append([Vector3([t.k.nose+.11+t.front,.3,t.k.tail-.15][i/3],minf(.5,t.k.sill-.02),(t.k.wide-.08)*(i%3-1)),0.])
+ if not near_things.is_empty():
+  var inv=made[0].affine_inverse()
+  for o in near_things:
+   if o.size()<4 or o[3]==INF: continue
+   var q=inv*Vector3(o[0].x,made[0].origin.y+.5,o[0].y)
+   if q.x>t.k.nose+t.front and q.x<t.k.tail and absf(q.z)<t.k.wide: spots.append([Vector3(q.x,.5,q.z),o[3]])
+ for spot_ in spots:
+  var point=spot_[0]
   var w=made[0]*point
-  var under=land().height(w)-w.y
+  # Coming down on something it slides over the top of it.
+  var rise=.14 if core.supported>2 else .42
+  var under=(floor_y(w,rise) if spot_[1]==0. else spot_[1])-w.y
   if under<=0.: continue
-  var n=land().slope(w)
+  var n=floor_n(w,rise) if spot_[1]==0. else Vector3.UP
   var arm=made[0].basis*(point-core.center)
   var into=-(v+Vector3.UP*core.crest_velocity+core.air_spin.cross(arm)).dot(n)
   raise=maxf(raise,under*n.y*n.y)
@@ -527,8 +559,12 @@ func bump_into(t,pos,h,v):
   var near=Vector3(clampf(off.x,-k.wide,k.wide),0,clampf(off.z,k.nose+t.front,3.95 if t.gate else k.tail))
   var gap=near-off
   var length=gap.length()
+  # Right under the floor: the belly rests on it, see scuff().
+  if length<.0001 and o.size()>3 and o[3]<INF: continue
   var need=o[1]+.06
   if length>=need: continue
+  # High enough over it: that is a jump, not a crash.
+  if o.size()>3 and (t.root.transform*(near+Vector3.UP*(.5 if t.core.supported>2 else .9))).y>=o[3]: continue
   var n=(Basis(Vector3.UP,h)*gap).normalized() if length>.0001 else -v.normalized()
   pos+=n*(need-length)
   var arm=Basis(Vector3.UP,h)*near
@@ -557,8 +593,8 @@ func bump_into(t,pos,h,v):
     for i in 4:
      if closing<land().map.wheel_knock(t): break
      if Vector2(k.axles[i].x-near.x,k.axles[i].z-near.z).length()<.85: lose_wheel(t,i,n)
-   if o.size()>2:
-    var b=o[2]
+   if other:
+    var b=other
     var give=.5*k.weight/b.k.weight
     b.speed+=-n.dot(ahead(b.heading))*push*give
     b.slip+=-n.dot(Vector3(-cos(b.heading),0,sin(b.heading)))*push*give

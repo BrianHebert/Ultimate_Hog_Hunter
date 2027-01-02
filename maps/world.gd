@@ -494,10 +494,11 @@ func harden(key):
    if t[1]==25: stone.append_array(part)
    else: wood.append_array(part)
    var h=LONG[t[1]]
+   var lid_=lay.origin.y+peak(KINDS[t[1]])*t[2]
    into(cells,[Vector2(t[0].x,t[0].z),h.length()*t[2],lay.affine_inverse(),lay,Vector2.ZERO,h],h.length()*t[2]+1.6)
    for u in [-.66,0.,.66]:
     var at2=lay*Vector3(u*h.x,0,0)
-    into(rings,[Vector2(at2.x,at2.z),.45 if t[1]==25 else .2],.5)
+    into(rings,[Vector2(at2.x,at2.z),.45 if t[1]==25 else .2,lid_],.5)
    continue
   var rock=t[1] in ROCKS
   var r=.43*t[2] if rock else maxf(.16,WIDTH.get(t[1],.13)*t[2])
@@ -508,7 +509,7 @@ func harden(key):
   var pad=[Vector2(t[0].x,t[0].z),r]
   var far=r+1.6
   into(cells,pad,far)
-  into(rings,pad,far)
+  into(rings,pad+[t[0].y+peak_of(rock_tris[t[1]],"rock%d"%t[1])*t[2]] if rock else pad,far)
  var metal=PackedVector3Array()
  var soft=PackedVector3Array()
  wood.append_array(baked.get(key,PackedVector3Array()))
@@ -865,6 +866,20 @@ func fine_print(part,list,mat,far,near=0.):
   ctx.world.add_child(land().off(n))
   n.position=middle
 
+var peaks={}
+func peak_of(tris,key):
+ if not peaks.has(key):
+  var y=0.
+  for v in tris: y=maxf(y,v.y)
+  peaks[key]=y
+ return peaks[key]
+func peak(id):
+ if peaks.has(id): return peaks[id]
+ var y=0.
+ for part in land().lib[id]: if part.name!="leaf": y=maxf(y,part.box.end.y)
+ peaks[id]=y
+ return y
+
 func build_in(q,sorts,cells,rings):
  var xf=q[1]
  for part in land().lib.get(q[0]+"_far",land().lib[q[0]]):
@@ -877,7 +892,7 @@ func build_in(q,sorts,cells,rings):
    into(cells,[flat,pad[1],xf.origin.y],pad[1]+1.6)
    return
   into(cells,pad,pad[1]+1.6)
-  into(rings,pad,pad[1]+1.6)
+  into(rings,pad+[xf.origin.y+peak(q[0])*size],pad[1]+1.6)
   return
  # What hangs in the trees or stands on piles is only in the way of people up there.
  var up=xf.origin.y-soil(xf.origin)>1.6 and not q[0] in ["dam","watertower"]
@@ -898,7 +913,7 @@ func build_in(q,sorts,cells,rings):
    for j in nz+1:
     if i>0 and i<nx and j>0 and j<nz: continue
     var p=own*Vector3(w[0].x-w[1].x+w[1].x*2.*i/nx,0,w[0].y-w[1].y+w[1].y*2.*j/nz)
-    into(rings,[Vector2(p.x,p.z),.15],.2)
+    into(rings,[Vector2(p.x,p.z),.15,xf.origin.y+(minf(w[3],peak(q[0])) if w.size()>3 else peak(q[0]))*size],.2)
 
 # ---------------------------------------------------------------- grass
 
@@ -1523,7 +1538,7 @@ func trunks(p,far):
    for q in rings_at(Vector3(x*8.+4.,0,z*8.+4.)):
     if seen.has(q[0]) or q[0].distance_squared_to(p)>far*far: continue
     seen[q[0]]=true
-    out.append([q[0],maxf(.18,q[1]*.8)])
+    out.append([q[0],maxf(.18,q[1]*.8),null,q[2] if q.size()>2 else INF])
  return out
 
 # ---------------------------------------------------------------- day and night
