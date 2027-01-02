@@ -166,7 +166,6 @@ func rim(p,gap):
   var deep=water_level(p)-soil(p)
   var s=steepness(p)
   if deep>.95: return [p-Vector3(-s.x,0,-s.y).normalized()*.12,Vector3(-s.x,0,-s.y).normalized()]
-  if s.length()>.78: return [p,Vector3(s.x,0,s.y).normalized()]
  return []
 
 func open_ground(p,gap):

@@ -71,7 +71,7 @@ func do_pass_on(from,id,fn,args):
   if id==1: callv("on_"+fn,[from]+args)
   else: heard.rpc_id(id,party.round_id,fn,args)
 
-const PUBLIC=["state","fired","bomb","boom","truck","truck_do","leave_seat"]
+const PUBLIC=["keep","state","fired","bomb","boom","truck","truck_do","leave_seat"]
 @rpc("any_peer","call_remote","reliable")
 func heard(serial:int,fn:String,args:Array): take(serial,fn,args,true)
 # No channel number here: a connection over the internet only has the standard ones.
@@ -979,7 +979,35 @@ func drives(t):
  for id in mates:
   var m=mates[id]
   if m.get("truck")==t and m.now and m.now.extra.has("truck") and m.now.extra.truck[1]==1: return false
+ # Jumped out at speed: whoever drove sees it through until it stands still.
+ var k=t.get("keeper",0)
+ if k==me(): return true
+ if k and mates.has(k): return false
  return party.hosting
+
+func keep(t):
+ if not party.active or party.hosting: return
+ t.keeper=me()
+ t.keep_still=0.
+ spread("keep",[L().trucks.trucks.find(t),t.keeper])
+
+func on_keep(_from,i,id):
+ var T=L().trucks
+ if i<0 or i>=T.trucks.size(): return
+ T.trucks[i].keeper=id
+ if id==0: T.trucks[i].awake=1.
+
+# The last driver lets go once it has come to rest.
+func mind_kept(dt):
+ for t in L().trucks.trucks:
+  # What others said about it before you drove it is old news.
+  if party.active and drives(t): t.erase("net")
+  if t.get("keeper",0)!=me() or not party.active: continue
+  var still=t.air==null and absf(t.speed)+absf(t.slip)<.15 and not t.core.crest_air
+  t.keep_still=t.get("keep_still",0.)+dt if still else 0.
+  if t.keep_still<.8: continue
+  t.keeper=0
+  spread("keep",[L().trucks.trucks.find(t),0])
 
 func taken(t,seat):
  for id in mates:
@@ -1071,6 +1099,7 @@ func tick(dt):
   send_in=RATE
   spread("state",pack(),false)
   if party.active: send_trucks()
+  mind_kept(RATE)
  show_mates(dt)
  if social(): return
  care(dt)

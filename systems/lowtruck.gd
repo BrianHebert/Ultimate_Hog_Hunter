@@ -317,8 +317,11 @@ func drive(t,dt,throttle,turn,brake):
  var was=h
  var v=ahead(h)*t.speed+Vector3(-cos(h),0,sin(h))*t.slip
  var pull=Vector3.ZERO
+ core.hills=land().map.home
+ if core.hills: core.surface=footing(t)
  for step in steps:
   var prior=v
+  var before=h
   core.spin_rate=t.spin
   var next=core.steer(v,h-PI*.5,throttle,turn,brake,top,t.loose.is_empty(),t.root.basis.z.y,sub)
   v=next[0]
@@ -327,16 +330,22 @@ func drive(t,dt,throttle,turn,brake):
   t.drift=core.drift
   t.yaw_rate=core.steering_yaw
   pull+=v-prior
+  var v_tires=v
   t.spin*=exp(-3.5*sub)
   pos+=v*sub
   var got=bump_into(t,pos,h,v)
   pos=got[0]
   v=got[1]
+  if core.hills:
+   v=on_slope(t,pos,(next[1]+PI*.5)-before,v,(v_tires-prior)/sub,sub)
+   if t.air: return
+   # In gear or on the brake it stays where you left it, as long as the tires hold.
+   if core.supported>=2 and (throttle==0. or brake) and v.length()<.5 and core.grade.length()<1.1*core.surface: v=Vector3.ZERO
  t.speed=v.dot(ahead(h))
  t.slip=v.dot(Vector3(-cos(h),0,sin(h)))
  if me==t and seat: ctx.yaw+=h-was
  t.heading=h
- if not ride_springs(t,pos,(h-was)/steps,v,pull/maxf(dt,.001),sub,steps): return
+ if not core.hills and not ride_springs(t,pos,(h-was)/steps,v,pull/maxf(dt,.001),sub,steps): return
  # Body rolls on its springs over the wheels.
  t.lean_rate+=(-92.*t.lean-9.*t.lean_rate)*dt
  t.lean_rate+=Vector2((throttle*float(absf(t.speed)<11.)-1.6*float(brake)*signf(t.speed)*minf(1.,absf(t.speed)*.3))*.45,-t.yaw_rate*t.speed*.05)*dt*6.
@@ -346,17 +355,17 @@ func drive(t,dt,throttle,turn,brake):
   var w=t.wheels[i]
   w.position.y=move_toward(w.position.y,t.k.axles[i].y+core.stroke(shared(t.root.transform),i,land().height),dt*3.5)
   w.rotation.y=-t.steer*.38 if i<2 else 0.
-  w.get_child(0).rotation.x+=t.speed*dt/t.k.radius*(1. if i%2==0 else -1.)
+  w.get_child(0).rotation.x+=(t.speed+core.spinning*9.*signf(throttle))*dt/t.k.radius*(1. if i%2==0 else -1.)
  if t.parts.steer.node: t.parts.steer.node.rotation=Vector3(-.42,0,0)*0.+Vector3(0,sin(-.42),cos(-.42))*(-t.steer*1.2)
  if me==t and seat==1:
   if absf(t.speed)>3.: land().startle(12.+absf(t.speed))
  trample(t)
  t.dust-=dt
  var tar=land().map.moving and land().map.paved_at(t.root.position)
- if t.dust<=0. and (absf(t.slip)>(3.4 if tar else 2.4) or (absf(t.speed)>9. and not brake and not tar)):
-  t.dust=.05 if absf(t.slip)>2.4 else .13
+ if t.dust<=0. and (core.spinning>.25 or absf(t.slip)>(3.4 if tar else 2.4) or (absf(t.speed)>9. and not brake and not tar)):
+  t.dust=.05 if absf(t.slip)>2.4 or core.spinning>.25 else .13
   for i in [2,3]:
-   if not t.loose.has(i): puff(t.root.global_transform*(t.k.axles[i]*Vector3(1,.15,1)),Vector3(rng.randf_range(-.5,.5),rng.randf_range(.5,1.1),rng.randf_range(-.5,.5)),Color("b9bcc2") if tar else Color("cdb486"),.14,.62,.75,.22 if tar else .5)
+   if not t.loose.has(i): puff(t.root.global_transform*(t.k.axles[i]*Vector3(1,.15,1)),Vector3(rng.randf_range(-.5,.5),rng.randf_range(.5,1.1),rng.randf_range(-.5,.5)),Color("b9bcc2") if tar else (Color("eef4f8") if land().map.home and land().map.paint_at(t.root.position)==9 else Color("cdb486")),.14,.62,.75,.22 if tar else .5)
 
 # Turn a truck pose into the shared layout and back.
 func shared(p):
@@ -388,6 +397,73 @@ func ride_springs(t,pos,twist,v,accel,sub,steps):
    return false
  t.root.transform=unshared(at)
  return true
+
+# What the tires stand on.
+func footing(t):
+ var M=land().map
+ var p=t.root.position
+ if M.frost!=null and M.frost.on_ice(p): return .17
+ if M.paint_at(p)==9: return .8
+ return 1. if M.wet(p)<=0. else .85
+
+# One step over open country. Gives back the speed the ground leaves it.
+func on_slope(t,pos,twist,v,accel,dt):
+ var core=t.core
+ var at=shared(t.root.transform)
+ var flying=core.crest_air
+ var made=core.springs_on(at,pos,twist,accel,dt,land().height,land().slope,t.loose,v)
+ v+=made[5]
+ t.handoff=maxf(0.,t.handoff-dt)
+ if flying and core.supported and core.strike>1.5:
+  var w=made[0]*core.patch
+  clang(w,.7,-4.)
+  for i in 4: puff(w,Vector3(rng.randf_range(-1.5,1.5),rng.randf_range(.4,1.2),rng.randf_range(-1.5,1.5)),Color("cdb486"),.2,.8,.8,.5)
+  if me==t: land().shake=maxf(land().shake,minf(1.,core.strike*.13))
+ core.settle(made,dt)
+ v=scuff(t,made,v)
+ t.root.transform=unshared(made[0])
+ if core.rolled_over: launch(t,Vector3.ZERO,Vector3.ZERO,0.,v+Vector3.UP*core.crest_velocity)
+ return v
+
+# Bumpers, sills and tail against the ground. They scrape and ride up. Only the blow
+# itself does damage, and nothing gets thrown.
+func scuff(t,made,v):
+ var core=t.core
+ var deepest=0.
+ var raise=0.
+ for i in 9:
+  var point=Vector3([t.k.nose+.11+t.front,.3,t.k.tail-.15][i/3],minf(.5,t.k.sill-.02),(t.k.wide-.08)*(i%3-1))
+  var w=made[0]*point
+  var under=land().height(w)-w.y
+  if under<=0.: continue
+  var n=land().slope(w)
+  var arm=made[0].basis*(point-core.center)
+  var into=-(v+Vector3.UP*core.crest_velocity+core.air_spin.cross(arm)).dot(n)
+  raise=maxf(raise,under*n.y*n.y)
+  if into<=0.: continue
+  # An off-centre blow turns the truck as much as it stops it.
+  var bend=arm.cross(n)
+  var give=1.+bend.x*bend.x/4.+bend.z*bend.z/5.8
+  var kick=n*(into/give)
+  v+=Vector3(kick.x,0,kick.z)
+  core.crest_velocity+=kick.y
+  core.air_spin+=Vector3(bend.x/2.4,0,bend.z/5.8)*(into/give)*.6
+  v*=1.-minf(.12,into*.012)
+  if into>deepest:
+   deepest=into
+   core.patch=point
+ if raise>0.: made[0].origin.y+=minf(raise,.09)
+ if deepest>6.5 and t.cool<=0.:
+  t.cool=.35
+  var spot=core.patch
+  var n=land().slope(made[0]*spot)
+  hit(t,Vector3(-spot.z,spot.y,spot.x),unshared(made[0]).basis.inverse()*n,clampf((deepest-5.)*.035,.04,.6))
+  clang(made[0]*spot,.7,0.)
+  if me==t: land().shake=maxf(land().shake,minf(1.,deepest*.09))
+ elif deepest>2.5 and t.cool<=0.:
+  t.cool=.25
+  clang(made[0]*core.patch,.8,-8.)
+ return v
 
 # The body itself strikes the ground: nose into a bank, or down flat from a jump.
 func frame_hit(t,made,v):
@@ -1398,12 +1474,15 @@ func door_spot(t,side):
  return t.root.global_transform*Vector3(0,0,4.6)
 
 func step_out():
- if me.air: return
+ if me.air or me.get("flying",false) or Vector2(me.speed,me.slip).length()>8. or me.core.crest_air:
+  bail()
+  return
  var fast=absf(me.speed)>3.
  var p=door_spot(me,seat)
  var t=me
  var way=ahead(t.heading)*t.speed
  var side=seat
+ if seat==1 and (fast or t.core.crest_air): ctx.party.wire.keep(t)
  leave()
  ctx.origin=p
  ctx.origin.y=land().height(p)
@@ -1416,6 +1495,31 @@ func step_out():
  me=t
  cross_from=ctx.cam.global_transform
  ctx.sound.door(t,side,.36)
+
+# Out of the door at speed, or while the truck goes over and over.
+func bail():
+ var t=me
+ var side=seat
+ var g=t.root.global_transform
+ var arm=Vector3(-side*1.95,1.,-.5)
+ var p=g*arm
+ var v=ahead(t.heading)*t.speed+Vector3(-cos(t.heading),0,sin(t.heading))*t.slip+Vector3.UP*t.core.crest_velocity
+ if t.air: v=t.air.linear_velocity+t.air.angular_velocity.cross(p-g.origin)
+ # Never into the ground or under the roof: the door that is up is the way out.
+ var low=land().height(p)+.35
+ if t.air and p.y<low: p=g*Vector3(side*1.95,1.,-.5)
+ if p.y<land().height(p)+.35: p=g.origin+Vector3(cos(t.heading),0,-sin(t.heading))*-side*2.6+Vector3.UP
+ p.y=maxf(p.y,land().height(p)+.15)
+ if land().step.ready() and not land().step.room(p,1.2): p=door_spot(t,side)
+ if side==1: ctx.party.wire.keep(t)
+ leave()
+ ctx.origin=p
+ var out=((p-g.origin)*Vector3(1,0,1)).normalized()*2.4
+ var flat=v*Vector3(1,0,1)+out
+ ctx.speed=Vector3.ZERO
+ land().fling(flat.normalized(),clampf(v.y*.6+2.6,1.5,7.),minf(flat.length()*.85,16.))
+ ctx.sound.door(t,side,0.)
+ ctx.sound.own("cloth",5.)
 
 func leave(force=false):
  if me and is_instance_valid(me.root):
@@ -2061,6 +2165,7 @@ func hud():
   var health=1.-t.wear/LIMIT
   bar(20,"BODY   %d%%"%ceili(health*100.),health,ctx.GOLD if health>.3 else ctx.RED)
   if t.over: hint("F   CLIMB OUT")
+  elif t.air or t.get("flying",false): hint("F   JUMP OUT")
   elif seat==1:
    ctx.rect(303,676,674,38,ctx.INK)
    ctx.txt(318,701,("DRIFT" if absf(t.slip)>3. else ("ARMORED" if t.armored else "CLASSIC"))+"   %02d km/h"%int(Vector2(t.speed,t.slip).length()*3.6),17,ctx.GOLD)

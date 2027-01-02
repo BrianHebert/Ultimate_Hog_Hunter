@@ -26,6 +26,13 @@ var crest_velocity=0.
 var crest_air=false
 var air_spin=Vector3.ZERO
 var supported=4
+# Where the ground is a real hillside (see springs_on) these come from the springs:
+# how steep it lies under the tires, and how much of the truck's weight they carry.
+var hills=false
+var grade=Vector3.ZERO
+var load=1.
+var surface=1.           # 1 dry ground, less on snow, next to nothing on ice
+var spinning=0.          # the tires turn faster than the ground goes by
 # What the last call to springs() ran into.
 var strike=0.
 var patch=Vector3.ZERO
@@ -39,6 +46,9 @@ func reset():
  crest_air=false
  air_spin=Vector3.ZERO
  supported=4
+ grade=Vector3.ZERO
+ load=1.
+ spinning=0.
 
 func limit(throttle,drag,lost):
  return (top_speed if throttle>0 else REVERSE_SPEED)*(1.-drag)*limp[lost]
@@ -69,7 +79,22 @@ func steer(velocity,angle,throttle,turn,brake,limit_speed,whole,slope,sub,cap=IN
   if goal*speed>0.:
    goal=signf(goal)*sqrt(maxf(0.,goal*goal-pow(velocity.dot(drive_basis.z),2)))
   var traction=minf(1.,supported*.4)
-  if not brake and absf(speed)>.4:
+  spinning=0.
+  if hills:
+   # An engine only has so much power: it pulls hard from a stop and less the
+   # faster you go. The tires pass on no more than the weight on them allows.
+   var way=signf(goal-speed)
+   var steep=grade.dot(forward)*way
+   var stretch=1.+grade.length_squared()
+   if throttle!=0. and not brake:
+    if speed*goal>=0. and absf(speed)>absf(goal): decel=2.2
+    elif speed*goal>=0.: decel=8.6*minf(1.,13./maxf(absf(speed),1.))*sqrt(stretch)
+   var hold=(1.42 if brake or speed*goal<0. else .86)*surface*GRAVITY*load*stretch/maxf(.35,1.+.86*steep)
+   if decel>hold:
+    if throttle!=0. and not brake: spinning=clampf((decel-hold)/decel*1.6,0.,1.)
+    decel=hold
+   traction=1.
+  elif not brake and absf(speed)>.4:
    # Gravity resists uphill acceleration and carries a coasting truck downhill.
    var grade=slope*GRAVITY*sub*traction
    if throttle==0. or (grade*speed<0. and absf(speed)<absf(goal)):
@@ -108,9 +133,10 @@ func steer(velocity,angle,throttle,turn,brake,limit_speed,whole,slope,sub,cap=IN
   var correction=slip*(1.-exp(-sub*grip))
   # Slide instead of transmitting unlimited lateral force through the tires.
   var grip_limit=GRAVITY*sub*(.70 if handbrake else .86)
+  if hills: grip_limit*=surface*clampf(load,0.,1.6)*(1.-.45*spinning)
   correction=clampf(correction,-grip_limit,grip_limit)
   velocity-=side*correction
-  if absf(speed)>3. and not (brake and not handbrake):
+  if absf(speed)>3. and not (brake and not handbrake) and surface>.5:
    var retained=lerpf(.94,.84,drift)*smoothstep(.35,.8,absf(speed)/maxf(.01,before))
    velocity=velocity.normalized()*lerpf(velocity.length(),before,retained)
  return [velocity,angle]
@@ -171,6 +197,69 @@ func springs(previous,at,yaw_delta,accel,dt,floor_at,lost):
   torque.z+=force_height*tire_accel.dot(forward_axis)/5.8
  return [pose,lift,torque,forward_axis,side_axis]
 
+# The same on a real hillside. Every tire pushes off at a right angle to the ground it
+# stands on, so a slope takes speed away instead of throwing the truck into the air.
+# normal_at gives that angle. Also returns what the slopes do to the speed.
+func springs_on(previous,at,yaw_delta,accel,dt,floor_at,normal_at,lost,speed_now):
+ var basis=(Basis(Vector3.UP,yaw_delta)*previous.basis).orthonormalized()
+ var spin=air_spin.length()
+ if spin>.0001: basis=Basis(air_spin/spin,spin*dt)*basis
+ at.y=previous.origin.y+crest_velocity*dt-.5*GRAVITY*dt*dt
+ var pose=Transform3D(basis,at)
+ var lift=0.
+ var torque=Vector3.ZERO
+ var push=Vector3.ZERO
+ var lean=Vector3.ZERO
+ strike=0.
+ patch=Vector3.ZERO
+ rolled_over=false
+ supported=0
+ wheel_mask=0
+ var forward_axis=Vector3(basis.x.x,0.,basis.x.z).normalized()
+ var side_axis=forward_axis.cross(Vector3.UP)
+ var roll_arm=0.
+ var motion=speed_now+Vector3.UP*crest_velocity
+ var turn=air_spin+Vector3.UP*(yaw_delta/maxf(dt,.0001))
+ for i in 4:
+  var foot=patches[i]
+  if lost.has(i): foot.y=.345
+  var world=pose*foot
+  var n=normal_at.call(world)
+  var gap=(world.y-floor_at.call(world))*n.y
+  if gap>=DROOP: continue
+  var arm=basis*(foot-center)
+  var closing=-(motion+turn.cross(arm)).dot(n)
+  var compression=minf(DROOP-gap,.5)
+  var bump=clampf(-gap-.04,0.,.4)
+  var damping=DAMPING+16.*smoothstep(0.,.08,bump)
+  # The stops take the blow. They do not give it back.
+  var force=maxf(0.,SPRING*compression+damping*closing+bump*280.*smoothstep(-1.1,-.3,closing))
+  if force<=0.: continue
+  supported+=1
+  wheel_mask|=1<<i
+  var up=force*n.y
+  lift+=up
+  push+=Vector3(n.x,0.,n.z)*force
+  lean-=Vector3(n.x,0.,n.z)/maxf(n.y,.3)
+  torque.x-=arm.dot(side_axis)*up/2.4
+  torque.z+=arm.dot(forward_axis)*up/5.8
+  roll_arm+=maxf(0.,-arm.y)*up
+  if closing>strike:
+   strike=closing
+   patch=foot
+ # Heavy in the air, so a hilltop is a hop and not a flight.
+ crest_velocity-=(GRAVITY if supported else GRAVITY+8.)*dt
+ # Eased, so one bad stone does not count as a cliff.
+ var ease_=1.-exp(-dt*18.)
+ grade=grade.lerp(lean/maxi(1,supported),ease_)
+ load=lerpf(load,clampf(lift/GRAVITY,0.,1.8),ease_)
+ if supported:
+  var force_height=roll_arm/lift
+  var tire_accel=(accel+push).limit_length(lift*1.28)
+  torque.x-=force_height*tire_accel.dot(side_axis)/2.4
+  torque.z+=force_height*tire_accel.dot(forward_axis)/5.8
+ return [pose,lift,torque,forward_axis,side_axis,push*dt]
+
 # Second half of a spring step, after the map has dealt with anything hard.
 func settle(made,dt):
  var basis=made[0].basis
@@ -179,11 +268,23 @@ func settle(made,dt):
  air_spin+=(made[3]*made[2].x+made[4]*made[2].z)*dt
  # The load has passed the outside tire line: the caller should let it roll.
  var bank=basis.z.y
+ if hills and basis.y.y<.16:
+  # On its tail, its nose or its roof: that is no longer driving.
+  rolled_over=true
+  return
  rolled_over=absf(bank)>.68 and bank*air_spin.dot(made[3])<0. and supported<=2 and basis.y.y<.75
  if rolled_over: return
  air_spin.y=0.
  # Angular drag dissipates spin without steering the chassis toward level.
- air_spin*=exp(-dt*(.72 if supported==0 else 1.1))
+ if not hills: air_spin*=exp(-dt*(.72 if supported==0 else 1.1))
+ else:
+  # Weight, tires and springs settle it onto the hill. What would tip it further
+  # away from the ground dies off much quicker than what brings it back.
+  var flat=Vector3(-grade.x,1.,-grade.z).normalized()
+  var off=basis.y.cross(flat)
+  var away=air_spin.dot(off)<0. and supported>0
+  air_spin*=exp(-dt*((3.+30.*off.length()) if away else (1.2 if supported==0 else 2.4)))
+  if supported and supported<4: air_spin+=off*dt*9.
 
 # Upright, slow to spin and on its tires again after a tumble? Counts the tires down.
 func standing(pose,spin,floor_at,lost):
