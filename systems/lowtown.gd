@@ -148,7 +148,7 @@ func birth(f):
  var q=f.look.map(func(v): return int(v))
  var w=f.fit.map(func(v): return int(v))
  # top colour, trousers, skin, hair, cut, beard, gloves, beard colour
- var woman=f.extra=="bonnet" or f.name=="RUBY"
+ var woman=f.extra=="bonnet" or f.name in ["RUBY","SIGRID","OLD UNNI","RUNA","TORA","ASTRID","YRSA"]
  ctx.data.look=[q[0],q[1],mini(q[2],3),q[3],q[4],1 if woman else q[5],0,q[3]]
  ctx.data.lowfit={"top":w[0],"bottom":w[1],"top_color":w[2],"bottom_color":w[3]}
  ctx.data.goggles=false
@@ -165,10 +165,11 @@ func birth(f):
  var crown=H.box.end.y
  var hat=""
  if f.extra=="bonnet": hat="gu_bonnet"
+ elif f.extra=="fur": hat="fr_hood"
  elif f.hat!=null: hat="gu_hat%d"%int(f.hat)
  if hat!="":
   var n=land().piece(hat,H.node)
-  n.position=Vector3(H.box.get_center().x,crown-(.13 if hat=="gu_bonnet" else .075),H.box.get_center().z*.5)
+  n.position=Vector3(H.box.get_center().x,crown-(.13 if hat=="gu_bonnet" else (.12 if hat=="fr_hood" else .075)),H.box.get_center().z*.5)
   n.scale=Vector3.ONE*(1.12 if hat=="gu_bonnet" else 1.18)
  if f.extra=="star":
   var n=land().piece("gu_star",e.parts.body.node)

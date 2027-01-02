@@ -190,7 +190,7 @@ var tried=0.
 
 func fit():
  var L=land()
- return ready() and vault.is_empty() and L.down<=0. and L.puppet==null and L.haul.hold==null and not L.limbs.carry and not L.trucks.riding() and not L.trucks.bed and L.trucks.carried==null and not L.prone and L.limbs.legs()>0 and L.limbs.arms()>0 and wire().helping<=0. and L.map.climbing<=0. and (L.map.knot==null or L.map.knot.ride==null)
+ return ready() and vault.is_empty() and L.down<=0. and L.puppet==null and L.haul.hold==null and not L.limbs.carry and not L.trucks.riding() and not L.trucks.bed and L.trucks.carried==null and not L.prone and L.limbs.legs()>0 and L.limbs.arms()>0 and wire().helping<=0. and L.map.climbing<=0. and (L.map.knot==null or L.map.knot.ride==null) and (L.map.frost==null or L.map.frost.ride==null)
 
 func wire(): return ctx.party.wire
 

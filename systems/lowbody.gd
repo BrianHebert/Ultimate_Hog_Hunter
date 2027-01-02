@@ -74,6 +74,8 @@ func state():
  elif doing=="" and land().map.home and land().map.knot!=null and land().map.knot.hang():
   out.grab=land().map.knot.rig()
   out.air=true
+ elif doing=="" and land().map.home and land().map.frost!=null and land().map.frost.busy():
+  land().map.frost.pose(out)
  elif doing=="" and land().map.climbing>0.:
   var h=land().map.rungs_at()
   out.grab=[h[0],h[1]]

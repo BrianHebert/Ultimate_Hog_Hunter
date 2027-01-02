@@ -126,7 +126,8 @@ func offer():
  if not near or ride!=null: return ""
  if at_lift() and not land().puppet and land().down<=0.: return "lift" if land().haul.hold==null else ""
  if not able(): return ""
- for l in lines: if within(l[0],1.7): return "zip"
+ var rungs=map().ladder()
+ for l in lines: if within(l[0],1.7) and (rungs.is_empty() or l[0].distance_to(ctx.origin)<rungs[0].distance_to(ctx.origin)): return "zip"
  for r in ropes: if within(r[1]*Vector3(1,0,1)+Vector3.UP*r[3]-r[2]*4.6,1.9): return "swing"
  if within(spot3(G.dinner),2.2): return "dinner"
  return "talk" if facing() else ""

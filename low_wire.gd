@@ -211,7 +211,7 @@ func pack():
   i+=1
  var T=L0.trucks
  var extra={}
- for key in ["grab","seat","turn","bend","grip","u","tool","calm","prone"]:
+ for key in ["grab","seat","turn","bend","grip","u","tool","calm","prone","sled"]:
   if s.has(key): extra[key]=s[key]
  if T.me and T.trucks.has(T.me):
   # Places on a moving truck travel in truck space.
@@ -666,7 +666,7 @@ func do_run_over(from,nid,damage,way,fast):
 
 func do_map(from,what,a): L().map.asked(from,what,a)
 
-func on_town(_from,what,a): if L().map.home: L().map.town.heard(what,a); L().map.knot.heard(what,a)
+func on_town(_from,what,a): if L().map.home: L().map.town.heard(what,a); L().map.knot.heard(what,a); L().map.frost.heard(what,a)
 func do_skip_time(_from):
  if L().map.home: L().map.skip_time()
 func do_noise(_from,p,radius): L().startle(minf(radius,90.),p)

@@ -364,7 +364,7 @@ func body_noise(dt):
  if not L.active() or L.map==null: return
  var walking=not L.trucks.riding() and L.puppet==null and L.down<=0. and L.map.climbing<=0. and not L.map.riding
  # Jumps and landings.
- var air=walking and ctx.vertical!=0. and not L.trucks.bed and (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else ctx.origin.y>maxf(L.height(ctx.origin),L.map.deck(ctx.origin))+.06))))
+ var air=walking and ctx.vertical!=0. and not L.trucks.bed and (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else (not L.standing() if L.step.ready() else ctx.origin.y>maxf(L.height(ctx.origin),L.map.deck(ctx.origin))+.06)))))))))))))
  if air:
   was_drop=minf(was_drop,ctx.vertical)
   if not was_air and ctx.vertical>1.: own("cloth",2.)
@@ -711,6 +711,11 @@ func surroundings(dt):
    want[row[0]]=lerpf(row[1],row[2],night)*shut*(gale if row[0] in ["bed_forest","bed_field","bed_wind"] else 1.)
   # High places and fast rides are windy.
   if ctx.origin.y-0.>9. and not m.hub: want["bed_wind"]=maxf(want.get("bed_wind",0.),.8)
+  if m.home and m.frost!=null and m.frost.blow>0.:
+   var b=m.frost.blow*lerpf(1.,.4,m.frost.roof)
+   want["bed_wind"]=maxf(want.get("bed_wind",0.),2.*b)
+   want["rush_air"]=1.1*b
+  if m.home and m.frost!=null and m.frost.seated(): want["rush_air"]=maxf(want.get("rush_air",0.),clampf(m.frost.ride.v.length()/18.,0.,1.2))
   var L=ctx.lowland
   if L.trucks.me and L.trucks.riding() and L.trucks.me.has("root"):
    want["rush_air"]=smoothstep(5.,20.,absf(L.trucks.me.speed))*(.5 if inside() else 1.1)

@@ -1466,6 +1466,7 @@ func strike(h,s,dir):
   wire().claim(h,s,dir,power)
   return
  wire().echo("hit",e,[h.name,h.local,h.n,dir,s.power])
+ if e.has("white"): power=map.frost.chip(e,power)
  var share=1.
  if h.name=="head": share=2.1
  elif h.name=="jaw": share=.8
@@ -2022,6 +2023,7 @@ func startle(radius,at=null):
   map.wild.bang(at,radius)
   map.town.bang(at,radius)
   map.knot.bang(at,radius)
+  map.frost.bang(at,radius)
  if not wire().boss():
   if ctx.elapsed>told_noise:
    told_noise=ctx.elapsed+.25
@@ -2191,7 +2193,7 @@ func walk(dt):
  pace=haul.pace(pace)
  gait=move_toward(gait,pace,dt*(8.5 if pace>4.2 or gait>4.3 else 30.))
  if limbs.legs()<2: gait=pace
- ctx.speed=ctx.speed.move_toward(dir*gait,dt*32.)
+ ctx.speed=ctx.speed.move_toward(dir*gait,dt*32.*(map.frost.grip(ctx.origin) if map.home and map.frost!=null and map.frost.lake!=null else 1.))
  running=run and dir!=Vector3.ZERO and gait>4.6 and limbs.legs()==2
  shove=shove.move_toward(Vector3.ZERO,dt*16.)
  var next=ctx.origin+(ctx.speed+shove)*dt
@@ -2241,6 +2243,7 @@ func walk(dt):
  var jitter=Vector3(sin(ctx.elapsed*47.),sin(ctx.elapsed*59.),0)*.012*shake
  ctx.cam.position=ctx.origin+Vector3.UP*(ctx.height+.028*cos(ctx.stride*2.)*bob)+jitter
  ctx.cam.rotation=Vector3(ctx.pitch+ctx.kick+kick.x*.35,ctx.yaw+ctx.kick_yaw+kick.y*.25,(.5 if down>0. else 0.)*(1.-clampf((down-2.7)*2.,0.,1.)))
+ if map.home and map.frost!=null: ctx.cam.rotation+=map.frost.shiver()
  if peek!=0.:
   ctx.cam.position+=peek_off()+Vector3.DOWN*.06*absf(peek)
   if not body.third: ctx.cam.rotation.z-=.17*peek
@@ -2361,6 +2364,9 @@ func run(dt):
  if step.busy():
   arms.holster()
   step.hands()
+ elif map.home and map.frost!=null and map.frost.busy():
+  arms.holster()
+  map.frost.hands()
  elif map.climbing>0. or map.riding or map.hub or ctx.porch.away():
   arms.holster()
   if map.climbing>0.: map.hands()
